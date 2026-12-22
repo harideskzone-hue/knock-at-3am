@@ -14,7 +14,7 @@ jobs:
           version: 12
       - uses: actions/setup-node@v4
         with:
-          node-version: lts/*
+          node-version-file: .nvmrc
       - name: Browser system libraries
         run: uv run playwright install-deps chromium
       - run: make setup
