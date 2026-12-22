@@ -158,39 +158,115 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Overview */
+        get: operations["overview_api_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Records */
+        get: operations["records_api_records_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AlertCounts */
+        AlertCounts: {
+            /** By Level */
+            by_level: {
+                [key: string]: number;
+            };
+            /** By Rule */
+            by_rule: {
+                [key: string]: number;
+            };
+            /** Total */
+            total: number;
+        };
         /** AlertDetail */
         AlertDetail: {
             /** Alert Ids */
             alert_ids: number[];
             /** Alerts */
             alerts: components["schemas"]["StoredAlert"][];
+            /** Company Time Zone */
+            company_time_zone: string;
             /** First Local */
             first_local: string;
             /** First Ts */
             first_ts: number;
+            /** Guessed By */
+            guessed_by: components["schemas"]["RecordOut"][];
             /** Id */
             id: number;
             /** Last Local */
             last_local: string;
             /** Last Ts */
             last_ts: number;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "High" | "Medium" | "Low";
             /** Notes */
             notes: components["schemas"]["AlertNoteOut"][];
+            /** Order Note */
+            order_note: string;
+            /** Order Version */
+            order_version: string;
+            /** Original Reasons */
+            original_reasons: string[];
+            /** Pair */
+            pair: number[] | null;
+            /** Position */
+            position: number;
             /** Reason */
             reason: string;
+            /** Reasons */
+            reasons: string[];
             /** Record Count */
             record_count: number;
             /** Records */
-            records: components["schemas"]["EventOut"][];
+            records: components["schemas"]["RecordOut"][];
+            /** Repeats */
+            repeats: number;
             /**
              * Rule
              * @enum {string}
              */
             rule: "NIGHT" | "BURST" | "TWO_CITY";
+            /** Statements */
+            statements: components["schemas"]["Statement"][];
+            /** Too Fast Kmh */
+            too_fast_kmh: number | null;
+            /** Two Rules */
+            two_rules: boolean;
             /** User Key */
             user_key: string;
             /** User Name */
@@ -210,15 +286,32 @@ export interface components {
             last_local: string;
             /** Last Ts */
             last_ts: number;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "High" | "Medium" | "Low";
+            /** Pair */
+            pair: number[] | null;
+            /** Position */
+            position: number;
             /** Reason */
             reason: string;
+            /** Reasons */
+            reasons: string[];
             /** Record Count */
             record_count: number;
+            /** Repeats */
+            repeats: number;
             /**
              * Rule
              * @enum {string}
              */
             rule: "NIGHT" | "BURST" | "TWO_CITY";
+            /** Too Fast Kmh */
+            too_fast_kmh: number | null;
+            /** Two Rules */
+            two_rules: boolean;
             /** User Key */
             user_key: string;
             /** User Name */
@@ -226,16 +319,28 @@ export interface components {
         };
         /** AlertList */
         AlertList: {
+            /** All Total */
+            all_total: number;
             /** Company Time Zone */
             company_time_zone: string;
+            counts: components["schemas"]["Counts"];
             /** Distance Not Checked */
             distance_not_checked: number;
             /** Items */
             items: components["schemas"]["AlertItem"][];
-            /** Ranked */
-            ranked: boolean;
-            /** Ranking Note */
-            ranking_note: string;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Order Note */
+            order_note: string;
+            /** Order Version */
+            order_version: string;
+            /**
+             * Sort
+             * @enum {string}
+             */
+            sort: "worst" | "newest";
             /** Total */
             total: number;
         };
@@ -276,6 +381,17 @@ export interface components {
             /** Count */
             count: number;
         };
+        /** Counts */
+        Counts: {
+            /** By Level */
+            by_level: {
+                [key: string]: number;
+            };
+            /** By Rule */
+            by_rule: {
+                [key: string]: number;
+            };
+        };
         /** DataQuality */
         DataQuality: {
             /** Clock Problems */
@@ -304,6 +420,41 @@ export interface components {
              * @enum {string}
              */
             status: "ok" | "error";
+        };
+        /** Dot */
+        Dot: {
+            /** Alert Id */
+            alert_id: number | null;
+            /** Count */
+            count: number;
+            /** Day */
+            day: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "success" | "failure" | "alert_success" | "alert_failure";
+            /** Level */
+            level: ("High" | "Medium" | "Low") | null;
+            /** Minute */
+            minute: number;
+            /** Ts */
+            ts: number;
+        };
+        /** Dots */
+        Dots: {
+            /** Combined */
+            combined: boolean;
+            /** Combined Note */
+            combined_note: string | null;
+            /** Has Earlier */
+            has_earlier: boolean;
+            /** Items */
+            items: components["schemas"]["Dot"][];
+            /** Window From */
+            window_from: number;
+            /** Window To */
+            window_to: number;
         };
         /** ErrorBody */
         ErrorBody: {
@@ -464,6 +615,81 @@ export interface components {
             /** Events */
             events: components["schemas"]["LiveEventRef"][];
         };
+        /** Overview */
+        Overview: {
+            alerts: components["schemas"]["AlertCounts"];
+            /** Clock Problems */
+            clock_problems: number;
+            /** Company Time Zone */
+            company_time_zone: string;
+            /** Distance Not Checked */
+            distance_not_checked: number;
+            dots: components["schemas"]["Dots"];
+            /** First Ts */
+            first_ts: number | null;
+            /** Last Ts */
+            last_ts: number | null;
+            /** Order Note */
+            order_note: string;
+            /** Records */
+            records: number;
+            /** Rejected Rows */
+            rejected_rows: number;
+            /** Sentence */
+            sentence: string;
+            /** Skipped Rows */
+            skipped_rows: number;
+            /** Worst */
+            worst: components["schemas"]["WorstItem"][];
+        };
+        /** RecordOut */
+        RecordOut: {
+            /** Batch Id */
+            batch_id: number;
+            /** City */
+            city: string | null;
+            /** City Raw */
+            city_raw: string;
+            /** Clock Problem */
+            clock_problem: boolean;
+            /** Device Id */
+            device_id: string | null;
+            /** Event Id */
+            event_id: string | null;
+            /** File Name */
+            file_name: string;
+            /** Id */
+            id: number;
+            /** Ip */
+            ip: string | null;
+            /** Line No */
+            line_no: number;
+            /** Local */
+            local: string;
+            /** Place Id */
+            place_id: number | null;
+            /** Raw Text */
+            raw_text: string;
+            /** Received At */
+            received_at: number;
+            /** Session Id */
+            session_id: string | null;
+            /** Success */
+            success: boolean;
+            /** Ts Utc */
+            ts_utc: number;
+            /** User Key */
+            user_key: string;
+            /** User Name */
+            user_name: string;
+        };
+        /** RecordPage */
+        RecordPage: {
+            /** Items */
+            items: components["schemas"]["RecordOut"][];
+            /** Total */
+            total: number;
+        };
         /** RejectedItem */
         RejectedItem: {
             /** Id */
@@ -486,6 +712,16 @@ export interface components {
             items: components["schemas"]["RejectedItem"][];
             /** Total */
             total: number;
+        };
+        /** Statement */
+        Statement: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "observed" | "calculated";
+            /** Text */
+            text: string;
         };
         /** StoredAlert */
         StoredAlert: {
@@ -523,6 +759,31 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /** WorstItem */
+        WorstItem: {
+            /** Id */
+            id: number;
+            /** Last Local */
+            last_local: string;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "High" | "Medium" | "Low";
+            /** Position */
+            position: number;
+            /** Reason */
+            reason: string;
+            /**
+             * Rule
+             * @enum {string}
+             */
+            rule: "NIGHT" | "BURST" | "TWO_CITY";
+            /** User Key */
+            user_key: string;
+            /** User Name */
+            user_name: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -536,11 +797,13 @@ export interface operations {
         parameters: {
             query?: {
                 rule?: ("NIGHT" | "BURST" | "TWO_CITY") | null;
+                level?: ("High" | "Medium" | "Low") | null;
                 user?: string | null;
-                /** @description UTC ms; groups ending before are left out */
+                /** @description UTC ms; groups ending earlier are out */
                 since?: number | null;
-                /** @description UTC ms; groups starting after are left out */
+                /** @description UTC ms; groups starting later are out */
                 until?: number | null;
+                sort?: "worst" | "newest";
                 limit?: number;
                 offset?: number;
             };
@@ -957,6 +1220,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RejectedPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    overview_api_overview_get: {
+        parameters: {
+            query?: {
+                days?: number;
+                /** @description UTC ms; the window ends here */
+                end?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Overview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    records_api_records_get: {
+        parameters: {
+            query?: {
+                since?: number | null;
+                until?: number | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordPage"];
                 };
             };
             /** @description Validation Error */

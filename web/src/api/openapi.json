@@ -1,6 +1,35 @@
 {
   "components": {
     "schemas": {
+      "AlertCounts": {
+        "properties": {
+          "by_level": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By Level",
+            "type": "object"
+          },
+          "by_rule": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By Rule",
+            "type": "object"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "by_level",
+          "by_rule"
+        ],
+        "title": "AlertCounts",
+        "type": "object"
+      },
       "AlertDetail": {
         "properties": {
           "alert_ids": {
@@ -17,6 +46,10 @@
             "title": "Alerts",
             "type": "array"
           },
+          "company_time_zone": {
+            "title": "Company Time Zone",
+            "type": "string"
+          },
           "first_local": {
             "title": "First Local",
             "type": "string"
@@ -24,6 +57,13 @@
           "first_ts": {
             "title": "First Ts",
             "type": "integer"
+          },
+          "guessed_by": {
+            "items": {
+              "$ref": "#/components/schemas/RecordOut"
+            },
+            "title": "Guessed By",
+            "type": "array"
           },
           "id": {
             "title": "Id",
@@ -37,6 +77,15 @@
             "title": "Last Ts",
             "type": "integer"
           },
+          "level": {
+            "enum": [
+              "High",
+              "Medium",
+              "Low"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
           "notes": {
             "items": {
               "$ref": "#/components/schemas/AlertNoteOut"
@@ -44,9 +93,49 @@
             "title": "Notes",
             "type": "array"
           },
+          "order_note": {
+            "title": "Order Note",
+            "type": "string"
+          },
+          "order_version": {
+            "title": "Order Version",
+            "type": "string"
+          },
+          "original_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Original Reasons",
+            "type": "array"
+          },
+          "pair": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pair"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
           "reason": {
             "title": "Reason",
             "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
           },
           "record_count": {
             "title": "Record Count",
@@ -54,10 +143,14 @@
           },
           "records": {
             "items": {
-              "$ref": "#/components/schemas/EventOut"
+              "$ref": "#/components/schemas/RecordOut"
             },
             "title": "Records",
             "type": "array"
+          },
+          "repeats": {
+            "title": "Repeats",
+            "type": "integer"
           },
           "rule": {
             "enum": [
@@ -67,6 +160,28 @@
             ],
             "title": "Rule",
             "type": "string"
+          },
+          "statements": {
+            "items": {
+              "$ref": "#/components/schemas/Statement"
+            },
+            "title": "Statements",
+            "type": "array"
+          },
+          "too_fast_kmh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Too Fast Kmh"
+          },
+          "two_rules": {
+            "title": "Two Rules",
+            "type": "boolean"
           },
           "user_key": {
             "title": "User Key",
@@ -83,15 +198,28 @@
           "rule",
           "user_key",
           "user_name",
+          "pair",
           "first_ts",
           "last_ts",
           "first_local",
           "last_local",
           "record_count",
           "reason",
+          "position",
+          "level",
+          "reasons",
+          "repeats",
+          "two_rules",
+          "too_fast_kmh",
           "records",
+          "guessed_by",
           "alerts",
-          "notes"
+          "notes",
+          "original_reasons",
+          "statements",
+          "order_version",
+          "order_note",
+          "company_time_zone"
         ],
         "title": "AlertDetail",
         "type": "object"
@@ -125,12 +253,50 @@
             "title": "Last Ts",
             "type": "integer"
           },
+          "level": {
+            "enum": [
+              "High",
+              "Medium",
+              "Low"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "pair": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pair"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
           "reason": {
             "title": "Reason",
             "type": "string"
           },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
           "record_count": {
             "title": "Record Count",
+            "type": "integer"
+          },
+          "repeats": {
+            "title": "Repeats",
             "type": "integer"
           },
           "rule": {
@@ -141,6 +307,21 @@
             ],
             "title": "Rule",
             "type": "string"
+          },
+          "too_fast_kmh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Too Fast Kmh"
+          },
+          "two_rules": {
+            "title": "Two Rules",
+            "type": "boolean"
           },
           "user_key": {
             "title": "User Key",
@@ -157,21 +338,35 @@
           "rule",
           "user_key",
           "user_name",
+          "pair",
           "first_ts",
           "last_ts",
           "first_local",
           "last_local",
           "record_count",
-          "reason"
+          "reason",
+          "position",
+          "level",
+          "reasons",
+          "repeats",
+          "two_rules",
+          "too_fast_kmh"
         ],
         "title": "AlertItem",
         "type": "object"
       },
       "AlertList": {
         "properties": {
+          "all_total": {
+            "title": "All Total",
+            "type": "integer"
+          },
           "company_time_zone": {
             "title": "Company Time Zone",
             "type": "string"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/Counts"
           },
           "distance_not_checked": {
             "title": "Distance Not Checked",
@@ -184,12 +379,28 @@
             "title": "Items",
             "type": "array"
           },
-          "ranked": {
-            "title": "Ranked",
-            "type": "boolean"
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
           },
-          "ranking_note": {
-            "title": "Ranking Note",
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "order_note": {
+            "title": "Order Note",
+            "type": "string"
+          },
+          "order_version": {
+            "title": "Order Version",
+            "type": "string"
+          },
+          "sort": {
+            "enum": [
+              "worst",
+              "newest"
+            ],
+            "title": "Sort",
             "type": "string"
           },
           "total": {
@@ -199,9 +410,14 @@
         },
         "required": [
           "total",
+          "all_total",
+          "offset",
+          "limit",
+          "sort",
           "items",
-          "ranked",
-          "ranking_note",
+          "counts",
+          "order_version",
+          "order_note",
           "distance_not_checked",
           "company_time_zone"
         ],
@@ -295,6 +511,30 @@
         "title": "CityCount",
         "type": "object"
       },
+      "Counts": {
+        "properties": {
+          "by_level": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By Level",
+            "type": "object"
+          },
+          "by_rule": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By Rule",
+            "type": "object"
+          }
+        },
+        "required": [
+          "by_rule",
+          "by_level"
+        ],
+        "title": "Counts",
+        "type": "object"
+      },
       "DataQuality": {
         "properties": {
           "clock_problems": {
@@ -373,6 +613,122 @@
           "detail"
         ],
         "title": "DatabaseStatus",
+        "type": "object"
+      },
+      "Dot": {
+        "properties": {
+          "alert_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alert Id"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "day": {
+            "title": "Day",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "success",
+              "failure",
+              "alert_success",
+              "alert_failure"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "High",
+                  "Medium",
+                  "Low"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "minute": {
+            "title": "Minute",
+            "type": "integer"
+          },
+          "ts": {
+            "title": "Ts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ts",
+          "day",
+          "minute",
+          "kind",
+          "count",
+          "alert_id",
+          "level"
+        ],
+        "title": "Dot",
+        "type": "object"
+      },
+      "Dots": {
+        "properties": {
+          "combined": {
+            "title": "Combined",
+            "type": "boolean"
+          },
+          "combined_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Combined Note"
+          },
+          "has_earlier": {
+            "title": "Has Earlier",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Dot"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "window_from": {
+            "title": "Window From",
+            "type": "integer"
+          },
+          "window_to": {
+            "title": "Window To",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "window_from",
+          "window_to",
+          "has_earlier",
+          "combined",
+          "combined_note",
+          "items"
+        ],
+        "title": "Dots",
         "type": "object"
       },
       "ErrorBody": {
@@ -864,6 +1220,260 @@
         "title": "LiveResult",
         "type": "object"
       },
+      "Overview": {
+        "properties": {
+          "alerts": {
+            "$ref": "#/components/schemas/AlertCounts"
+          },
+          "clock_problems": {
+            "title": "Clock Problems",
+            "type": "integer"
+          },
+          "company_time_zone": {
+            "title": "Company Time Zone",
+            "type": "string"
+          },
+          "distance_not_checked": {
+            "title": "Distance Not Checked",
+            "type": "integer"
+          },
+          "dots": {
+            "$ref": "#/components/schemas/Dots"
+          },
+          "first_ts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Ts"
+          },
+          "last_ts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Ts"
+          },
+          "order_note": {
+            "title": "Order Note",
+            "type": "string"
+          },
+          "records": {
+            "title": "Records",
+            "type": "integer"
+          },
+          "rejected_rows": {
+            "title": "Rejected Rows",
+            "type": "integer"
+          },
+          "sentence": {
+            "title": "Sentence",
+            "type": "string"
+          },
+          "skipped_rows": {
+            "title": "Skipped Rows",
+            "type": "integer"
+          },
+          "worst": {
+            "items": {
+              "$ref": "#/components/schemas/WorstItem"
+            },
+            "title": "Worst",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sentence",
+          "records",
+          "rejected_rows",
+          "skipped_rows",
+          "distance_not_checked",
+          "clock_problems",
+          "first_ts",
+          "last_ts",
+          "alerts",
+          "worst",
+          "dots",
+          "order_note",
+          "company_time_zone"
+        ],
+        "title": "Overview",
+        "type": "object"
+      },
+      "RecordOut": {
+        "properties": {
+          "batch_id": {
+            "title": "Batch Id",
+            "type": "integer"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "city_raw": {
+            "title": "City Raw",
+            "type": "string"
+          },
+          "clock_problem": {
+            "title": "Clock Problem",
+            "type": "boolean"
+          },
+          "device_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Id"
+          },
+          "event_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Id"
+          },
+          "file_name": {
+            "title": "File Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "ip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ip"
+          },
+          "line_no": {
+            "title": "Line No",
+            "type": "integer"
+          },
+          "local": {
+            "title": "Local",
+            "type": "string"
+          },
+          "place_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place Id"
+          },
+          "raw_text": {
+            "title": "Raw Text",
+            "type": "string"
+          },
+          "received_at": {
+            "title": "Received At",
+            "type": "integer"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "ts_utc": {
+            "title": "Ts Utc",
+            "type": "integer"
+          },
+          "user_key": {
+            "title": "User Key",
+            "type": "string"
+          },
+          "user_name": {
+            "title": "User Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "batch_id",
+          "line_no",
+          "raw_text",
+          "user_name",
+          "user_key",
+          "ts_utc",
+          "received_at",
+          "city_raw",
+          "city",
+          "place_id",
+          "success",
+          "event_id",
+          "ip",
+          "device_id",
+          "session_id",
+          "clock_problem",
+          "file_name",
+          "local"
+        ],
+        "title": "RecordOut",
+        "type": "object"
+      },
+      "RecordPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RecordOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "RecordPage",
+        "type": "object"
+      },
       "RejectedItem": {
         "properties": {
           "id": {
@@ -920,6 +1530,28 @@
           "items"
         ],
         "title": "RejectedPage",
+        "type": "object"
+      },
+      "Statement": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "observed",
+              "calculated"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text"
+        ],
+        "title": "Statement",
         "type": "object"
       },
       "StoredAlert": {
@@ -1033,6 +1665,64 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "WorstItem": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_local": {
+            "title": "Last Local",
+            "type": "string"
+          },
+          "level": {
+            "enum": [
+              "High",
+              "Medium",
+              "Low"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "rule": {
+            "enum": [
+              "NIGHT",
+              "BURST",
+              "TWO_CITY"
+            ],
+            "title": "Rule",
+            "type": "string"
+          },
+          "user_key": {
+            "title": "User Key",
+            "type": "string"
+          },
+          "user_name": {
+            "title": "User Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "position",
+          "level",
+          "rule",
+          "user_key",
+          "user_name",
+          "last_local",
+          "reason"
+        ],
+        "title": "WorstItem",
+        "type": "object"
       }
     }
   },
@@ -1069,6 +1759,27 @@
           },
           {
             "in": "query",
+            "name": "level",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "High",
+                    "Medium",
+                    "Low"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Level"
+            }
+          },
+          {
+            "in": "query",
             "name": "user",
             "required": false,
             "schema": {
@@ -1085,7 +1796,7 @@
             }
           },
           {
-            "description": "UTC ms; groups ending before are left out",
+            "description": "UTC ms; groups ending earlier are out",
             "in": "query",
             "name": "since",
             "required": false,
@@ -1099,12 +1810,12 @@
                   "type": "null"
                 }
               ],
-              "description": "UTC ms; groups ending before are left out",
+              "description": "UTC ms; groups ending earlier are out",
               "title": "Since"
             }
           },
           {
-            "description": "UTC ms; groups starting after are left out",
+            "description": "UTC ms; groups starting later are out",
             "in": "query",
             "name": "until",
             "required": false,
@@ -1118,8 +1829,22 @@
                   "type": "null"
                 }
               ],
-              "description": "UTC ms; groups starting after are left out",
+              "description": "UTC ms; groups starting later are out",
               "title": "Until"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "worst",
+              "enum": [
+                "worst",
+                "newest"
+              ],
+              "title": "Sort",
+              "type": "string"
             }
           },
           {
@@ -1127,7 +1852,7 @@
             "name": "limit",
             "required": false,
             "schema": {
-              "default": 100,
+              "default": 50,
               "maximum": 500,
               "minimum": 1,
               "title": "Limit",
@@ -1717,6 +2442,154 @@
           }
         },
         "summary": "Rejected"
+      }
+    },
+    "/api/overview": {
+      "get": {
+        "operationId": "overview_api_overview_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 3660,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "UTC ms; the window ends here",
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "UTC ms; the window ends here",
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Overview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Overview"
+      }
+    },
+    "/api/records": {
+      "get": {
+        "operationId": "records_api_records_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            }
+          },
+          {
+            "in": "query",
+            "name": "until",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Until"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Records"
       }
     }
   }

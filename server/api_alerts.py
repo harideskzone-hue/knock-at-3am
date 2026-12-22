@@ -1,9 +1,14 @@
-"""B6: read the current view of alerts. Not ranked: no severity is invented."""
+"""Phase 3 Part C: read alerts in the fixed-rule order "order-1", the overview, the records.
+
+The order is computed when alerts are read and never stored. The cache (SnapshotCache) is used
+only when the database holds exactly the rows it was built from, so it can never be stale.
+"""
 
 from __future__ import annotations
 
 import json
 import sqlite3
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
 from typing import Literal
@@ -12,33 +17,58 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
-from server.alerts_store import distance_not_checked
-from server.alerts_view import AlertView, current_view
-from server.api_ingest import EVENT_SQL, ErrorBody, EventOut, event_out
+from engine.alert_order import ORDER_NOTE, ORDER_VERSION
+from engine.rules import PlacePoint, km
+from server.alerts_store import FUTURE_MS, distance_not_checked, load_places
+from server.alerts_view import Entry, SnapshotCache, ordered_snapshot
+from server.api_ingest import ErrorBody, EventOut, event_out
 from server.db.connection import Role, connect
+from server.ingest import SKIPPED
 
-RANKING_NOTE = "Alerts are not ranked yet: they are listed newest first."
+RuleName = Literal["NIGHT", "BURST", "TWO_CITY"]
+LevelName = Literal["High", "Medium", "Low"]
+RULES: tuple[RuleName, ...] = ("BURST", "TWO_CITY", "NIGHT")
+LEVEL_NAMES: tuple[LevelName, ...] = ("High", "Medium", "Low")
+DAY_MS = 86_400_000
+MAX_DOTS = 6000  # above this many logins in the window, dots are combined (and the page says so)
 
 
 class AlertItem(BaseModel):
     id: int
     alert_ids: list[int]
-    rule: Literal["NIGHT", "BURST", "TWO_CITY"]
+    rule: RuleName
     user_key: str
     user_name: str
+    pair: list[int] | None
     first_ts: int
     last_ts: int
     first_local: str
     last_local: str
     record_count: int
     reason: str
+    position: int
+    level: LevelName
+    reasons: list[str]
+    repeats: int
+    two_rules: bool
+    too_fast_kmh: float | None
+
+
+class Counts(BaseModel):
+    by_rule: dict[str, int]
+    by_level: dict[str, int]
 
 
 class AlertList(BaseModel):
-    total: int
+    total: int  # alerts matching the filters
+    all_total: int  # alerts in the current view, before any filter
+    offset: int
+    limit: int
+    sort: Literal["worst", "newest"]
     items: list[AlertItem]
-    ranked: bool
-    ranking_note: str
+    counts: Counts  # for the current filters
+    order_version: str
+    order_note: str
     distance_not_checked: int
     company_time_zone: str
 
@@ -70,62 +100,206 @@ class AlertNoteOut(BaseModel):
     created_at: int
 
 
+class RecordOut(EventOut):
+    file_name: str
+    local: str
+
+
+class Statement(BaseModel):
+    kind: Literal["observed", "calculated"]
+    text: str
+
+
 class AlertDetail(AlertItem):
-    records: list[EventOut]
+    records: list[RecordOut]
+    guessed_by: list[RecordOut]
     alerts: list[StoredAlert]
     notes: list[AlertNoteOut]
+    original_reasons: list[str]
+    statements: list[Statement]
+    order_version: str
+    order_note: str
+    company_time_zone: str
+
+
+class Dot(BaseModel):
+    ts: int
+    day: str  # company-local date
+    minute: int  # company-local minute of the day
+    kind: Literal["success", "failure", "alert_success", "alert_failure"]
+    count: int  # 1 unless dots are combined
+    alert_id: int | None  # the highest-placed alert holding this record
+    level: LevelName | None
+
+
+class Dots(BaseModel):
+    window_from: int
+    window_to: int
+    has_earlier: bool
+    combined: bool
+    combined_note: str | None
+    items: list[Dot]
+
+
+class WorstItem(BaseModel):
+    id: int
+    position: int
+    level: LevelName
+    rule: RuleName
+    user_key: str
+    user_name: str
+    last_local: str
+    reason: str
+
+
+class AlertCounts(BaseModel):
+    total: int
+    by_level: dict[str, int]
+    by_rule: dict[str, int]
+
+
+class Overview(BaseModel):
+    sentence: str
+    records: int
+    rejected_rows: int
+    skipped_rows: int
+    distance_not_checked: int
+    clock_problems: int
+    first_ts: int | None
+    last_ts: int | None
+    alerts: AlertCounts
+    worst: list[WorstItem]
+    dots: Dots
+    order_note: str
+    company_time_zone: str
+
+
+class RecordPage(BaseModel):
+    total: int
+    items: list[RecordOut]
 
 
 def _local(ts: int, tz: str) -> str:
     return datetime.fromtimestamp(ts // 1000, ZoneInfo(tz)).strftime("%Y-%m-%d %H:%M:%S")
 
 
-def _item(v: AlertView, tz: str) -> AlertItem:
+def _item(e: Entry, tz: str) -> AlertItem:
+    v, p = e.view, e.placed
     return AlertItem(
         id=v.id,
         alert_ids=list(v.alert_ids),
         rule=v.rule,  # type: ignore[arg-type]
         user_key=v.user_key,
         user_name=v.user_name,
+        pair=list(v.pair) if v.pair else None,
         first_ts=v.first_ts,
         last_ts=v.last_ts,
         first_local=_local(v.first_ts, tz),
         last_local=_local(v.last_ts, tz),
         record_count=len(v.record_ids),
         reason=v.reason,
+        position=p.position,
+        level=p.level,
+        reasons=list(p.reasons),
+        repeats=p.repeats,
+        two_rules=p.two_rules,
+        too_fast_kmh=None if p.too_fast_kmh is None else round(p.too_fast_kmh, 1),
     )
 
 
-def build_alert_router(db_path: Path, tz: str) -> APIRouter:
+def _counts(entries: list[Entry]) -> Counts:
+    rules = Counter(e.view.rule for e in entries)
+    levels = Counter(e.placed.level for e in entries)
+    return Counts(
+        by_rule={r: rules.get(r, 0) for r in RULES},
+        by_level={lv: levels.get(lv, 0) for lv in LEVEL_NAMES},
+    )
+
+
+def _record(row: sqlite3.Row, tz: str) -> RecordOut:
+    return RecordOut(
+        **event_out(row).model_dump(), file_name=row["file_name"], local=_local(row["ts_utc"], tz)
+    )
+
+
+RECORD_SQL = (
+    "SELECT e.*, p.city AS place_city, b.file_name AS file_name FROM event e"
+    " LEFT JOIN place p ON p.id = e.place_id JOIN import_batch b ON b.id = e.batch_id"
+)
+
+
+def _summary(e: Entry, places: dict[int, str]) -> str:
+    """One plain clause for the overview sentence, from the alert's records."""
+    v = e.view
+    minutes = max(1, -(-(v.last_ts - v.first_ts) // 60_000))
+    if v.rule == "TWO_CITY" and v.pair:
+        a, b = (places.get(p, "?") for p in v.pair)
+        return f"{a} and {b} within {minutes} minute{'s' if minutes != 1 else ''}"
+    return v.reason[0].lower() + v.reason[1:]
+
+
+def overview_sentence(entries: list[Entry], places: dict[int, str]) -> str:
+    if not entries:
+        return "No alerts yet."
+    high = sum(e.placed.level == "High" for e in entries)
+    first = entries[0]
+    start = f"Start with {first.view.user_name}: {_summary(first, places)}."
+    if high:
+        noun = "alert needs" if high == 1 else "alerts need"
+        return f"{high} {noun} reading first. {start}"
+    return f"No alert needs reading first. {len(entries)} in all. {start}"
+
+
+def build_alert_router(db_path: Path, tz: str, cache: SnapshotCache | None = None) -> APIRouter:
     router = APIRouter(prefix="/api")
+    snapshot_cache = cache if cache is not None else SnapshotCache()
 
     def _open() -> sqlite3.Connection:
         return connect(db_path, Role.CORE)
 
+    def _read(conn: sqlite3.Connection) -> list[Entry]:
+        return ordered_snapshot(conn, tz, cache=snapshot_cache)
+
     @router.get("/alerts", response_model=AlertList)
     def list_alerts(
-        rule: Literal["NIGHT", "BURST", "TWO_CITY"] | None = None,
+        rule: RuleName | None = None,
+        level: LevelName | None = None,
         user: str | None = Query(None, max_length=256),
-        since: int | None = Query(
-            None, ge=0, description="UTC ms; groups ending before are left out"
-        ),
-        until: int | None = Query(
-            None, ge=0, description="UTC ms; groups starting after are left out"
-        ),
-        limit: int = Query(100, ge=1, le=500),
+        since: int | None = Query(None, ge=0, description="UTC ms; groups ending earlier are out"),
+        until: int | None = Query(None, ge=0, description="UTC ms; groups starting later are out"),
+        sort: Literal["worst", "newest"] = "worst",
+        limit: int = Query(50, ge=1, le=500),
         offset: int = Query(0, ge=0),
     ) -> AlertList:
         conn = _open()
         try:
-            views = current_view(conn, tz, rule=rule, user=user, since=since, until=until)
+            conn.execute("BEGIN")
+            entries = _read(conn)
             unchecked = distance_not_checked(conn)
+            conn.execute("ROLLBACK")
         finally:
             conn.close()
+        chosen = [
+            e
+            for e in entries
+            if (rule is None or e.view.rule == rule)
+            and (level is None or e.placed.level == level)
+            and (user is None or e.view.user_key == user)
+            and (since is None or e.view.last_ts >= since)
+            and (until is None or e.view.first_ts <= until)
+        ]
+        if sort == "newest":
+            chosen = sorted(chosen, key=lambda e: (e.view.last_ts, e.view.id), reverse=True)
         return AlertList(
-            total=len(views),
-            items=[_item(v, tz) for v in views[offset : offset + limit]],
-            ranked=False,
-            ranking_note=RANKING_NOTE,
+            total=len(chosen),
+            all_total=len(entries),
+            offset=offset,
+            limit=limit,
+            sort=sort,
+            items=[_item(e, tz) for e in chosen[offset : offset + limit]],
+            counts=_counts(chosen),
+            order_version=ORDER_VERSION,
+            order_note=ORDER_NOTE,
             distance_not_checked=unchecked,
             company_time_zone=tz,
         )
@@ -136,14 +310,11 @@ def build_alert_router(db_path: Path, tz: str) -> APIRouter:
     def get_alert(alert_id: int) -> AlertDetail:
         conn = _open()
         try:
-            row = conn.execute(
-                "SELECT rule, user_key FROM alert WHERE id = ?", (alert_id,)
-            ).fetchone()
-            if row is None:
+            conn.execute("BEGIN")
+            entry = next((e for e in _read(conn) if alert_id in e.view.alert_ids), None)
+            if entry is None:
                 raise HTTPException(404, f"no alert #{alert_id}")
-            views = current_view(conn, tz, rule=row["rule"], user=row["user_key"])
-            view = next(v for v in views if alert_id in v.alert_ids)
-            ids = json.dumps(list(view.alert_ids))
+            ids = json.dumps(list(entry.view.alert_ids))
             stored = conn.execute(
                 "SELECT * FROM alert WHERE id IN (SELECT value FROM json_each(?)) ORDER BY id",
                 (ids,),
@@ -158,17 +329,27 @@ def build_alert_router(db_path: Path, tz: str) -> APIRouter:
                 " ORDER BY id",
                 (ids,),
             ).fetchall()
-            events = conn.execute(
-                # EVENT_SQL is a module constant; the ids are a bound parameter
-                f"{EVENT_SQL} WHERE e.id IN (SELECT value FROM json_each(?))",  # noqa: S608
-                (json.dumps(list(view.record_ids)),),
-            ).fetchall()
+            wanted = json.dumps(list(entry.view.record_ids) + list(entry.guessed_by))
+            rows = {
+                r["id"]: r
+                for r in conn.execute(
+                    # RECORD_SQL is a module constant; the ids are a bound parameter
+                    f"{RECORD_SQL} WHERE e.id IN (SELECT value FROM json_each(?))",  # noqa: S608
+                    (wanted,),
+                )
+            }
+            places = load_places(conn)
+            conn.execute("ROLLBACK")
         finally:
             conn.close()
-        order = {e: i for i, e in enumerate(view.record_ids)}
+        v = entry.view
+        records = [_record(rows[i], tz) for i in v.record_ids]
+        guessed = [_record(rows[i], tz) for i in entry.guessed_by]
+        statements = _statements(entry, records, guessed, places, tz, stored)
         return AlertDetail(
-            **_item(view, tz).model_dump(),
-            records=sorted((event_out(e) for e in events), key=lambda e: order[e.id]),
+            **_item(entry, tz).model_dump(),
+            records=records,
+            guessed_by=guessed,
             alerts=[
                 StoredAlert(
                     id=a["id"],
@@ -202,6 +383,211 @@ def build_alert_router(db_path: Path, tz: str) -> APIRouter:
                 )
                 for n in notes
             ],
+            original_reasons=list(v.original_reasons),
+            statements=statements,
+            order_version=ORDER_VERSION,
+            order_note=ORDER_NOTE,
+            company_time_zone=tz,
         )
 
+    @router.get("/overview", response_model=Overview)
+    def overview(
+        days: int = Query(30, ge=1, le=3660),
+        end: int | None = Query(None, ge=0, description="UTC ms; the window ends here"),
+    ) -> Overview:
+        conn = _open()
+        try:
+            conn.execute("BEGIN")
+            entries = _read(conn)
+            n_records, first, last = conn.execute(
+                "SELECT count(*), min(ts_utc), max(ts_utc) FROM event"
+            ).fetchone()
+            rejected = conn.execute(
+                "SELECT count(*) FROM rejected_row WHERE reason != ?", (SKIPPED,)
+            ).fetchone()[0]
+            skipped = conn.execute(
+                "SELECT count(*) FROM rejected_row WHERE reason = ?", (SKIPPED,)
+            ).fetchone()[0]
+            unchecked = distance_not_checked(conn)
+            clock = conn.execute(
+                "SELECT count(*) FROM event WHERE ts_utc > received_at + ?", (FUTURE_MS,)
+            ).fetchone()[0]
+            place_names = {i: pp.city for i, pp in load_places(conn).items()}
+            to = end if end is not None else (last or 0)
+            frm = to - days * DAY_MS
+            logins = conn.execute(
+                "SELECT id, ts_utc, success FROM event WHERE ts_utc > ? AND ts_utc <= ?"
+                " ORDER BY ts_utc, id",
+                (frm, to),
+            ).fetchall()
+            earlier = conn.execute(
+                "SELECT 1 FROM event WHERE ts_utc <= ? LIMIT 1", (frm,)
+            ).fetchone()
+            conn.execute("ROLLBACK")
+        finally:
+            conn.close()
+        best: dict[int, Entry] = {}
+        for e in entries:  # worst first: the first alert seen for a record is its highest
+            for rid in e.view.record_ids:
+                best.setdefault(rid, e)
+        zone = ZoneInfo(tz)
+        dots: list[Dot] = []
+        for rid, ts, ok in logins:
+            d = datetime.fromtimestamp(ts // 1000, zone)
+            hit = best.get(rid)
+            kind = ("alert_" if hit else "") + ("success" if ok else "failure")
+            dots.append(
+                Dot(
+                    ts=ts,
+                    day=d.strftime("%Y-%m-%d"),
+                    minute=d.hour * 60 + d.minute,
+                    kind=kind,  # type: ignore[arg-type]
+                    count=1,
+                    alert_id=hit.view.id if hit else None,
+                    level=hit.placed.level if hit else None,
+                )
+            )
+        combined = len(dots) > MAX_DOTS
+        note = None
+        if combined:
+            dots, note = _combine(dots)
+        levels = Counter(e.placed.level for e in entries)
+        rules = Counter(e.view.rule for e in entries)
+        return Overview(
+            sentence=overview_sentence(entries, place_names),
+            records=n_records,
+            rejected_rows=rejected,
+            skipped_rows=skipped,
+            distance_not_checked=unchecked,
+            clock_problems=clock,
+            first_ts=first,
+            last_ts=last,
+            alerts=AlertCounts(
+                total=len(entries),
+                by_level={lv: levels.get(lv, 0) for lv in LEVEL_NAMES},
+                by_rule={r: rules.get(r, 0) for r in RULES},
+            ),
+            worst=[
+                WorstItem(
+                    id=e.view.id,
+                    position=e.placed.position,
+                    level=e.placed.level,
+                    rule=e.view.rule,  # type: ignore[arg-type]
+                    user_key=e.view.user_key,
+                    user_name=e.view.user_name,
+                    last_local=_local(e.view.last_ts, tz),
+                    reason=e.view.reason,
+                )
+                for e in entries[:5]
+            ],
+            dots=Dots(
+                window_from=frm,
+                window_to=to,
+                has_earlier=earlier is not None,
+                combined=combined,
+                combined_note=note,
+                items=dots,
+            ),
+            order_note=ORDER_NOTE,
+            company_time_zone=tz,
+        )
+
+    @router.get("/records", response_model=RecordPage)
+    def records(
+        since: int | None = Query(None, ge=0),
+        until: int | None = Query(None, ge=0),
+        limit: int = Query(100, ge=1, le=500),
+        offset: int = Query(0, ge=0),
+    ) -> RecordPage:
+        where, args = "WHERE e.ts_utc >= ? AND e.ts_utc <= ?", [since or 0, until or 2**62]
+        conn = _open()
+        try:
+            total = conn.execute(
+                "SELECT count(*) FROM event e WHERE e.ts_utc >= ? AND e.ts_utc <= ?", args
+            ).fetchone()[0]
+            rows = conn.execute(
+                # fixed text only; every value is bound
+                f"{RECORD_SQL} {where} ORDER BY e.ts_utc, e.id LIMIT ? OFFSET ?",  # noqa: S608
+                (*args, limit, offset),
+            ).fetchall()
+        finally:
+            conn.close()
+        return RecordPage(total=total, items=[_record(r, tz) for r in rows])
+
     return router
+
+
+def _combine(dots: list[Dot]) -> tuple[list[Dot], str]:
+    """Many logins: one dot per (day, 15 minutes, kind), with a count. The alert link is the
+    best-placed alert among the combined records."""
+    rank = {"High": 0, "Medium": 1, "Low": 2}
+    bins: dict[tuple[str, int, str], Dot] = {}
+    for d in dots:
+        k = (d.day, d.minute // 15 * 15, d.kind)
+        b = bins.get(k)
+        if b is None:
+            bins[k] = d.model_copy(update={"minute": k[1]})
+            continue
+        better = d.level is not None and (b.level is None or rank[d.level] < rank[b.level])
+        bins[k] = b.model_copy(
+            update={
+                "count": b.count + 1,
+                "alert_id": d.alert_id if better else b.alert_id,
+                "level": d.level if better else b.level,
+            }
+        )
+    return list(bins.values()), (
+        f"{len(dots):,} logins are drawn as {len(bins):,} dots: logins of the same kind in the "
+        "same 15 minutes of a day are combined into one dot."
+    )
+
+
+def _statements(
+    entry: Entry,
+    records: list[RecordOut],
+    guessed: list[RecordOut],
+    places: dict[int, PlacePoint],
+    tz: str,
+    stored: list[sqlite3.Row],
+) -> list[Statement]:
+    """What was read from the records (observed) and what VIZHI worked out (calculated)."""
+    v, p = entry.view, entry.placed
+    ok = sum(r.success for r in records)
+    out = [
+        Statement(
+            kind="observed",
+            text=f"{len(records)} record(s) of {v.user_name}: {ok} successful and "
+            f"{len(records) - ok} failed login(s), from {records[0].local} to "
+            f"{records[-1].local} company time ({tz}).",
+        )
+    ]
+    for r in guessed:
+        out.append(
+            Statement(
+                kind="observed",
+                text=f"A successful login by {r.user_name} from {r.city or r.city_raw} at "
+                f"{r.local} company time.",
+            )
+        )
+    out.append(Statement(kind="calculated", text=f"{v.rule}: {v.reason}."))
+    if v.rule == "TWO_CITY" and v.pair:
+        a, b = (places[i] for i in v.pair)
+        out.append(
+            Statement(
+                kind="calculated",
+                text=f"Great-circle distance {km(a, b):,.0f} km (radius 6,371.0 km).",
+            )
+        )
+    out.append(
+        Statement(
+            kind="calculated",
+            text=f"Level {p.level}, place {p.position} in the list (order-1): "
+            + "; ".join(p.reasons)
+            + ".",
+        )
+    )
+    params = json.loads(stored[0]["params_json"]) if stored else {}
+    if params:
+        limits = ", ".join(f"{k} = {params[k]}" for k in sorted(params))
+        out.append(Statement(kind="calculated", text=f"Rule limits: {limits}."))
+    return out

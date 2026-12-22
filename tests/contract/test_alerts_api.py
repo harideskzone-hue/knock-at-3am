@@ -46,7 +46,7 @@ def test_10_a_quoted_username_attack_plus_a_burst_still_raises_burst(
     assert burst["reason"] == "5 failed logins in 4 minutes from Chennai"
 
 
-def test_list_is_newest_first_filtered_and_paged(client: TestClient) -> None:
+def test_list_is_filtered_and_paged(client: TestClient) -> None:
     client.post(
         "/api/imports",
         params={"file_name": "a.csv"},
@@ -65,7 +65,9 @@ def test_list_is_newest_first_filtered_and_paged(client: TestClient) -> None:
     assert page["total"] == 2 and [a["user_key"] for a in page["items"]] == ["ravi"]
     assert client.get("/api/alerts", params={"rule": "SCORE"}).status_code == 422
     listing = client.get("/api/alerts").json()
-    assert listing["ranked"] is False and "not ranked yet" in listing["ranking_note"]
+    # Phase 3 replaced "not ranked yet" with the fixed-rule order (Part B); still no severity.
+    assert listing["order_version"] == "order-1"
+    assert listing["order_note"] == "Ordered by fixed rules. No AI score yet."
     assert "severity" not in json.dumps(listing).lower()
 
 

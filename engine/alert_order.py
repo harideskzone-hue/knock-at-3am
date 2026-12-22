@@ -55,6 +55,23 @@ class OrderInput:
     nearby_successes: tuple[RuleRecord, ...] = ()
 
 
+SortKey = tuple[int, int, int, str, str, int, int]
+
+
+@dataclass(frozen=True, slots=True)
+class Assessed:
+    """One alert's facts, level and reasons, before it is given a position."""
+
+    id: int
+    level: Level
+    guessed_by: tuple[int, ...]
+    too_fast_kmh: float | None
+    two_rules: bool
+    repeats: int
+    reasons: tuple[str, ...]
+    key: SortKey  # sorting by this gives order-1
+
+
 @dataclass(frozen=True, slots=True)
 class Placed:
     id: int
@@ -110,10 +127,11 @@ def _clock(ts: int, tz: str) -> str:
     return f"{datetime.fromtimestamp(ts // 1000, ZoneInfo(tz)):%d %b %H:%M}"
 
 
-def place_alerts(
+def assess(
     alerts: Sequence[OrderInput], places: Mapping[int, PlacePoint], tz: str
-) -> list[Placed]:
-    """Every alert, worst first, with level, facts and reasons. Nothing is ever left out."""
+) -> list[Assessed]:
+    """Facts, level, reasons and sort key for every alert given. Every fact depends only on
+    alerts and records of the same user, so users may be assessed separately and merged."""
     guesses = {a.id: _guessed(a) for a in alerts}
     guess_ids = {s.id for g in guesses.values() for s in g}
     rules_of: dict[int, set[Rule]] = defaultdict(set)
@@ -158,31 +176,50 @@ def place_alerts(
             reasons.append(f"{n} alerts like this for {a.user_name}")
         rows.append((a, level, guessed, fast, two_rules, n, tuple(reasons)))
 
-    def key(row: _Row) -> tuple[int, int, int, str, str, int, int]:
-        a, level, n = row[0], row[1], row[5]
-        return (
-            LEVELS.index(level),
-            0 if a.rule is Rule.NIGHT else n,
-            -a.records[-1].ts_utc,
-            a.rule.value,
-            a.user_key,
-            a.records[0].ts_utc,
-            a.id,
-        )
-
-    rows.sort(key=key)
     return [
-        Placed(
+        Assessed(
             id=a.id,
-            position=i,
             level=level,
-            guessed_by=tuple(s.id for s in guessed),
+            guessed_by=tuple(g.id for g in guessed),
             too_fast_kmh=fast,
             two_rules=two_rules,
             repeats=n,
             reasons=reasons,
+            key=(
+                LEVELS.index(level),
+                0 if a.rule is Rule.NIGHT else n,
+                -a.records[-1].ts_utc,
+                a.rule.value,
+                a.user_key,
+                a.records[0].ts_utc,
+                a.id,
+            ),
         )
-        for i, (a, level, guessed, fast, two_rules, n, reasons) in enumerate(rows, start=1)
+        for a, level, guessed, fast, two_rules, n, reasons in rows
+    ]
+
+
+def place_alerts(
+    alerts: Sequence[OrderInput], places: Mapping[int, PlacePoint], tz: str
+) -> list[Placed]:
+    """Every alert, worst first, with level, facts and reasons. Nothing is ever left out."""
+    return positions(assess(alerts, places, tz))
+
+
+def positions(assessed: Sequence[Assessed]) -> list[Placed]:
+    """Sort by order-1 and number from 1. Every alert given comes back."""
+    return [
+        Placed(
+            id=a.id,
+            position=i,
+            level=a.level,
+            guessed_by=a.guessed_by,
+            too_fast_kmh=a.too_fast_kmh,
+            two_rules=a.two_rules,
+            repeats=a.repeats,
+            reasons=a.reasons,
+        )
+        for i, a in enumerate(sorted(assessed, key=lambda x: x.key), start=1)
     ]
 
 
