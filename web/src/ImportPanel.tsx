@@ -1,0 +1,211 @@
+import { useCallback, useEffect, useState } from "react";
+import {
+  type EventPage,
+  type ImportResult,
+  type ImportSummary,
+  loadEvents,
+  loadImports,
+  loadRejected,
+  type RejectedPage,
+  sendImport,
+} from "./imports";
+
+type Shown = {
+  result: ImportResult;
+  rejected: RejectedPage | null;
+  events: EventPage | null;
+};
+
+// Everything that came from a file is rendered as a React text node, never as HTML.
+export function ImportPanel() {
+  const [file, setFile] = useState<File | null>(null);
+  const [keepAll, setKeepAll] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [shown, setShown] = useState<Shown | null>(null);
+  const [past, setPast] = useState<ImportSummary[] | null>(null);
+
+  const refreshPast = useCallback(async () => {
+    const r = await loadImports();
+    setPast(r.ok ? r.value.items : null);
+  }, []);
+
+  useEffect(() => {
+    void refreshPast();
+  }, [refreshPast]);
+
+  async function run(preview: boolean) {
+    if (!file) return;
+    setBusy(true);
+    setError(null);
+    setShown(null);
+    const out = await sendImport(file, { keepAll, preview });
+    if (!out.ok) {
+      setError(out.message);
+      setBusy(false);
+      return;
+    }
+    const result = out.value;
+    let rejected: RejectedPage | null = null;
+    let events: EventPage | null = null;
+    if (result.id !== null) {
+      const [rj, ev] = await Promise.all([loadRejected(result.id), loadEvents(result.id)]);
+      rejected = rj.ok ? rj.value : null;
+      events = ev.ok ? ev.value : null;
+    }
+    setShown({ result, rejected, events });
+    setBusy(false);
+    if (!preview) void refreshPast();
+  }
+
+  return (
+    <section data-testid="import" aria-labelledby="import-heading">
+      <h2 id="import-heading">Import logins</h2>
+      <p className="note">
+        Choose a CSV file with user, time, city and success columns. Nothing is stored until you
+        press Import.
+      </p>
+      <p>
+        <input
+          type="file"
+          accept=".csv,.txt,text/csv"
+          data-testid="file"
+          aria-label="CSV file"
+          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+        />
+      </p>
+      <p>
+        <label>
+          <input
+            type="checkbox"
+            checked={keepAll}
+            data-testid="keep-all"
+            onChange={(e) => setKeepAll(e.target.checked)}
+          />{" "}
+          Keep every row, even ones that look identical to records already stored
+        </label>
+      </p>
+      <p>
+        <button type="button" disabled={!file || busy} onClick={() => void run(true)}>
+          Preview
+        </button>{" "}
+        <button type="button" disabled={!file || busy} onClick={() => void run(false)}>
+          Import
+        </button>
+      </p>
+      {busy && <p>Working…</p>}
+      {error && (
+        <div role="alert" data-testid="import-error">
+          <p className="bad">Not imported</p>
+          <p data-testid="import-error-text">{error}</p>
+        </div>
+      )}
+      {shown && <Results shown={shown} />}
+      <h3>Earlier imports</h3>
+      {past === null && <p>No import list available.</p>}
+      {past?.length === 0 && <p data-testid="no-imports">Nothing has been imported yet.</p>}
+      {past && past.length > 0 && (
+        <ul data-testid="past-imports">
+          {past.map((p) => (
+            <li key={p.id}>
+              #{p.id} <span>{p.file_name}</span>: {p.rows_ok} accepted, {p.rows_bad} rejected,{" "}
+              {p.rows_skipped} skipped, {p.unknown_city} unknown city
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function Results({ shown }: { shown: Shown }) {
+  const { result, rejected, events } = shown;
+  return (
+    <div data-testid="import-result" data-preview={result.dry_run}>
+      <p className="good">{result.dry_run ? "Preview only: nothing was stored" : "Imported"}</p>
+      <dl>
+        <dt>Records in the file</dt>
+        <dd data-testid="count-records">{result.records}</dd>
+        <dt>Accepted</dt>
+        <dd data-testid="count-accepted">{result.rows_ok}</dd>
+        <dt>Rejected</dt>
+        <dd data-testid="count-rejected">{result.rows_bad}</dd>
+        <dt>Skipped (already imported)</dt>
+        <dd data-testid="count-skipped">{result.rows_skipped}</dd>
+        <dt>Unknown city</dt>
+        <dd data-testid="count-unknown">{result.unknown_city}</dd>
+        <dt>Time-zone repeats (first used)</dt>
+        <dd data-testid="count-ambiguous">{result.ambiguous_times}</dd>
+        <dt>Times in the future (clock problem)</dt>
+        <dd data-testid="count-clock">{result.clock_problems}</dd>
+      </dl>
+      <p data-testid="summary">{result.summary}</p>
+      {result.rows_skipped > 0 && (
+        <p role="note" className="bad" data-testid="skipped-warning">
+          {result.rows_skipped} row(s) were skipped because they look identical to records already
+          stored. If they are separate events (for example, failed logins in the same minute), run
+          the import again with the keep-all box ticked.
+        </p>
+      )}
+      {rejected && rejected.items.length > 0 && (
+        <>
+          <h3>Rejected and skipped rows</h3>
+          <table data-testid="rejected">
+            <thead>
+              <tr>
+                <th>Line</th>
+                <th>Kind</th>
+                <th>Reason</th>
+                <th>Original text</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rejected.items.map((r) => (
+                <tr key={r.id}>
+                  <td>{r.line_no}</td>
+                  <td>{r.kind}</td>
+                  <td>{r.reason}</td>
+                  <td>
+                    <code>{r.raw_text}</code>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {rejected.total > rejected.items.length && (
+            <p>
+              Showing the first {rejected.items.length} of {rejected.total}.
+            </p>
+          )}
+        </>
+      )}
+      {events && events.items.length > 0 && (
+        <>
+          <h3>First accepted records</h3>
+          <table data-testid="accepted">
+            <thead>
+              <tr>
+                <th>Line</th>
+                <th>User</th>
+                <th>City as written</th>
+                <th>Place</th>
+                <th>Success</th>
+              </tr>
+            </thead>
+            <tbody>
+              {events.items.map((e) => (
+                <tr key={e.id}>
+                  <td>{e.line_no}</td>
+                  <td data-testid="accepted-user">{e.user_name}</td>
+                  <td>{e.city_raw}</td>
+                  <td>{e.city ?? "unknown"}</td>
+                  <td>{e.success ? "yes" : "no"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+    </div>
+  );
+}

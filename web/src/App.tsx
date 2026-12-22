@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { fetchHealth, type HealthState } from "./health";
+import { ImportPanel } from "./ImportPanel";
 
 export function App() {
   const [state, setState] = useState<HealthState>({ kind: "loading" });
@@ -16,9 +17,7 @@ export function App() {
   return (
     <main>
       <h1>VIZHI</h1>
-      <p className="note">
-        Phase 0 foundation. This page shows the server's own health report and nothing else.
-      </p>
+      <p className="note">Health report and plain CSV import. Functional only.</p>
       <section aria-live="polite" data-testid="status" data-state={state.kind}>
         {state.kind === "loading" && <p>Checking the server…</p>}
         {state.kind === "ok" && (
@@ -57,6 +56,7 @@ export function App() {
       <button type="button" onClick={() => void check()} disabled={state.kind === "loading"}>
         Check again
       </button>
+      <ImportPanel />
     </main>
   );
 }

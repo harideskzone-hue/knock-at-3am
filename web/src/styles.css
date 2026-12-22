@@ -47,3 +47,17 @@ button {
   font: inherit;
   padding: 0.5rem 1rem;
 }
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.9rem;
+}
+th,
+td {
+  border: 1px solid #767676;
+  padding: 0.25rem 0.5rem;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
