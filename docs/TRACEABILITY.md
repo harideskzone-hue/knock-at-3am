@@ -68,3 +68,24 @@ Test paths are under `tests/`. Names with `*` stand for the whole file.
 | 13 | `make demo` serves the built page under the strict CSP, network blocked | `e2e/test_demo_and_dev.py::test_demo_serves_the_built_page_under_the_strict_policy_with_network_blocked` | done |
 | 14 | `make dev` starts both servers, page healthy, stops cleanly | `e2e/test_demo_and_dev.py::test_make_dev_starts_both_servers_page_is_healthy_and_stops_cleanly` | done |
 | 15 | Node pin matches in `.nvmrc`, engines and CI; `make` refuses another major | `unit/test_node_pin.py` | done |
+
+## Phase 1 ingestion tests (brief's list)
+
+| # | Test | Where | Status |
+| --- | --- | --- | --- |
+| 1 | All Part A regressions | `contract/test_learner_attacks.py`, `test_learner_allow_list.py`, `test_learner_verified_link.py`, `test_review_meaning_db.py`, `test_migration_0003.py` | done |
+| 2 | Sample file: 5,658 accepted, 0 rejected, 0 unknown | `contract/test_ingest.py::test_sample_file_is_5658_accepted_0_rejected_0_unknown` | done |
+| 3 | Every date format, separator and quoting case, good and bad | `unit/test_timeparse.py`, `unit/test_csv_parser.py` | done |
+| 4 | accepted + rejected + skipped = records; raw_text exact | `property/test_csv_property.py`, `contract/test_ingest.py::test_every_record_is_accounted_for_and_raw_text_is_exact` | done |
+| 5 | Five identical failures in one second are five records | `contract/test_ingest.py::test_five_identical_failures_in_the_same_second_are_five_records` | done |
+| 6 | Overlapping files (both options), same file twice, two identical live posts, split-minute exports | `contract/test_ingest.py` (`test_overlap_*`, `test_keep_all_*`, `test_split_minute_*`, `test_same_file_twice_*`, `test_two_identical_live_posts_*`) | done |
+| 7 | Kill during an import: database unchanged | `contract/test_ingest_kill.py` | done |
+| 8 | Hostile user names are plain text in a real browser | `e2e/test_import_page.py::test_8_hostile_text_is_shown_as_text_and_runs_nothing` | done |
+| 9 | Cross-origin writes fail | `contract/test_ingest_api.py` (`test_cross_origin_*`, `test_a_write_without_the_custom_header_fails`, `test_simple_form_posts_*`), `e2e/test_import_page.py::test_9_cross_origin_pages_cannot_write` | done |
+| 10 | 100,000 rows in under 30 s; time and peak memory reported | `e2e/test_import_scale.py`, `tools/measure_import.py` | done |
+| 11 | Restart keeps all data | `e2e/test_import_page.py::test_11_restarting_the_server_keeps_all_data` | done |
+| 12 | Busy database: wait, then 503 "not stored, send again", nothing stored | `contract/test_ingest.py::test_a_busy_database_gives_busy_error_and_stores_nothing`, `contract/test_ingest_api.py::test_a_busy_database_is_503_not_stored_send_again` | done |
+| 13 | A live record during a large import waits, is stored, wait reported | `contract/test_ingest.py::test_a_live_record_waits_for_a_long_write_and_is_then_stored`, `e2e/test_import_scale.py` | done |
+| 14 | `messy_logins.csv` expected counts (41: 25 / 16 / 0 / 2 unknown) | `contract/test_messy_sample.py` | done |
+| 15 | Place matching and seeding; input files pinned by sha256 | `unit/test_places_matching.py`, `contract/test_places_seed.py` | done |
+| 16 | Import page: preview, import, skipped warning, same-file refusal | `e2e/test_import_page.py::test_import_flow_shows_counts_rejections_and_skips` | done |
