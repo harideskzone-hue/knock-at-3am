@@ -21,7 +21,7 @@ GOOD = [
     "lakshmi,2026-11-23 13:05,Gotham,false",  # unknown city
     '"<img src=x onerror=alert(1)>",2026-11-23 14:00,Chennai,true',  # hostile username
     '"=HYPERLINK(""http://evil.example"",""click"")",2026-11-23 14:01,Chennai,false',
-    "\"'; DROP TABLE event; --\",2026-11-23 14:02,Chennai,true",
+    '"\'; DROP TABLE event; --",2026-11-23 14:02,Chennai,true',
     "Jose\u0301,2026-11-23 14:03,Chennai,true",  # decomposed accent, stored NFC
     "ana,2026-11-23 16:00:15.250,Chennai,TRUE",
     "bala,2026-11-24 00:30,Mumbai,false",
@@ -64,7 +64,8 @@ for i, row in enumerate(GOOD):
             rows.append(nxt)
 rows.extend(bad)
 
-assert len(GOOD) == 25 and len(BAD) == 16 and len(rows) == 41
+if not (len(GOOD) == 25 and len(BAD) == 16 and len(rows) == 41):
+    raise SystemExit("sample counts changed: update EXPECTED, the test and the README")
 
 if __name__ == "__main__":
     OUT.parent.mkdir(exist_ok=True)

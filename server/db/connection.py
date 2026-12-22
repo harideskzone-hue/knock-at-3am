@@ -99,10 +99,13 @@ def effective_settings(conn: sqlite3.Connection) -> dict[str, str | int]:
     return dict(conn.settings)
 
 
-def connect(path: str | Path, role: Role) -> VizhiConnection:
+def connect(path: str | Path, role: Role, busy_timeout: float = 5.0) -> VizhiConnection:
+    """Open a connection. `busy_timeout` is how long a write waits for another writer."""
     if str(path) in ("", ":memory:") or str(path).startswith("file::memory:"):
         raise ConnectionConfigError("in-memory databases cannot use WAL; give a file path")
-    conn = sqlite3.connect(str(path), isolation_level=None, factory=VizhiConnection, timeout=5.0)
+    conn = sqlite3.connect(
+        str(path), isolation_level=None, factory=VizhiConnection, timeout=busy_timeout
+    )
     try:
         conn.role = Role(role)
         conn.row_factory = sqlite3.Row
