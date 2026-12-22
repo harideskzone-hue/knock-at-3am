@@ -34,3 +34,15 @@ hostile user names (`<img src=x onerror=alert(1)>`, `=HYPERLINK(...)`), which ar
 as plain text. `tests/contract/test_messy_sample.py` checks these counts.
 
     python tools/measure_import.py   import 100,000 made-up rows over HTTP and report time and memory
+
+## Alerts (Phase 2)
+
+Every stored record is checked by three rules, in the same transaction that stores it:
+NIGHT (a successful login from 01:00 to 04:00 company time), BURST (5 or more failed logins of
+one user within 10 minutes) and TWO_CITY (one user at two known places at least 200 km apart
+within an hour). The page lists them newest first; they are not ranked. Records with an unknown
+city are counted as "distance not checked".
+
+    python tools/sample_report.py      alerts raised by samples/sample_logins.csv
+    python tools/mutate_rules.py       change each rule limit and bound; every change must fail a test
+    python tools/measure_import.py --live-seconds 60   100,000 rows, then 50 live records a second

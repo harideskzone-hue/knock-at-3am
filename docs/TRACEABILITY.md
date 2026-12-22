@@ -99,3 +99,23 @@ Test paths are under `tests/`. Names with `*` stand for the whole file.
 | A3 | Invisible and bidi characters rejected in user and city; joiners kept in name, removed from key | `unit/test_csv_hostile_lines.py::test_look_alike_*`, `::test_zero_width_joiners_*` | done |
 | A4 | Ambiguous slash dates import day-first with a warning and one example | `unit/test_slash_date_warning.py`, `contract/test_ingest_api.py::test_the_import_result_carries_warnings` | done |
 | A5 | Machine recorded: MacBookAir10,1, Apple M1, 8 GB | DECISIONS R15 | done (record, no test) |
+
+## Phase 2 rule guard tests (brief's list)
+
+| # | Test | Where | Status |
+| --- | --- | --- | --- |
+| 1 | Part A | see the Part A table above | done |
+| 2 | Every boundary (600,000 and 3,600,000 ms, ±1; 00:59:59.999, 01:00, 04:00, 04:00:00.001; 4 and 5 failures; 5 in one ms; New Delhi–Noida no, Chennai–Bengaluru yes; failed login at 3 a.m. never; exactly 200 km) for engine and slow checker | `unit/test_rules_boundaries.py` | done |
+| 3 | Offsets, near midnight, clock-change zone | `unit/test_rules_boundaries.py` (`test_times_given_with_offsets`, `test_a_burst_across_midnight_*`, `test_a_city_pair_across_midnight`, `test_night_in_a_time_zone_with_clock_changes`) | done |
+| 4 | Agreement on 200 generated companies; totals printed and required | `property/test_rules_agreement.py` | done |
+| 5 | At once, one by one, shuffled (and two halves) give the same current view | `contract/test_alerts_store.py::test_5_at_once_one_by_one_and_shuffled_give_the_same_current_view` | done |
+| 6 | Late record completes a burst, joins two bursts, makes a city pair | `contract/test_alerts_store.py` (`test_a_late_record_*`) | done |
+| 7 | Rule engine broken: nothing stored, caller told | `contract/test_alerts_store.py::test_rules_that_fail_store_nothing_and_tell_the_caller`, `contract/test_alerts_api.py::test_7_*` | done |
+| 8 | Kill between records and alerts (and before commit), live and import | `contract/test_alerts_safety.py::test_8_kill_between_records_and_alerts_leaves_neither` | done |
+| 9 | Learner cannot create, change, hide or block any alert | `contract/test_alerts_safety.py::test_9_*` | done |
+| 10 | Quoted-username attack plus a burst raises BURST end to end | `contract/test_alerts_api.py::test_10_*`, `e2e/test_import_page.py::test_the_alerts_table_lists_alerts_newest_first_as_plain_text` | done |
+| 11 | The story the rules miss | `unit/test_rules_boundaries.py::test_the_story_the_rules_miss` | done |
+| 12 | 100,000 rows with rules under 30 s; 50 live/s for 60 s | `e2e/test_import_scale.py`; `tools/measure_import.py --live-seconds 60` (report) | done |
+| 13 | Mutation checks: every limit ±1, every "at most" → "less than" | `tools/mutate_rules.py` (28 of 28 caught) | done (tool) |
+| B4 | Same transaction; extensions never change the alert; merged_with once; late_record; audit chain; catch-up twice adds nothing; migration 0004 upgrade | `contract/test_alerts_store.py`, `contract/test_alerts_safety.py::test_start_up_*`, `contract/test_migration_0004.py` | done |
+| B6 | Alerts API: filters, paging, newest first, not ranked, detail with original records and notes | `contract/test_alerts_api.py` | done |
