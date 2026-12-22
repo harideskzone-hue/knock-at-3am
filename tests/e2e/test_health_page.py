@@ -82,7 +82,9 @@ def test_page_shows_an_error_when_the_server_is_stopped(
 
     status = page.get_by_test_id("status")
     expect(status).to_have_attribute("data-state", "down")
-    expect(page.get_by_role("alert")).to_contain_text("Cannot reach the VIZHI server")
+    # Scoped to the status strip: since Phase 3 the Overview may show its own error as well.
+    health = page.get_by_role("region", name="Server status")
+    expect(health.get_by_role("alert")).to_contain_text("Cannot reach the VIZHI server")
     expect(page.get_by_text("Server healthy")).to_have_count(0)
     assert guard.blocked == []
 

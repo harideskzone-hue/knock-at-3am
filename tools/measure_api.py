@@ -59,6 +59,21 @@ def stats(xs: list[float]) -> dict[str, float]:
     }
 
 
+def cold_build(db: Path) -> float:
+    """The full ordered view built with an empty cache, as start-up does before serving."""
+    from server.alerts_view import SnapshotCache, ordered_snapshot
+    from server.db.connection import Role, connect
+    from server.ingest import COMPANY_TZ
+
+    conn = connect(db, Role.CORE)
+    try:
+        t = time.perf_counter()
+        ordered_snapshot(conn, COMPANY_TZ, cache=SnapshotCache())
+        return round((time.perf_counter() - t) * 1000, 1)
+    finally:
+        conn.close()
+
+
 def measure(db: Path) -> dict[str, object]:
     port = _port()
     env = {**os.environ, "VIZHI_DB": str(db), "VIZHI_PORT": str(port)}
@@ -101,14 +116,15 @@ def measure(db: Path) -> dict[str, object]:
                 },
             )
             after_write.append(_get(base + "/api/alerts")[0])
-        over = [_get(base + "/api/overview")[0] for _ in range(5)]
+        over = [_get(base + "/api/overview")[0] for _ in range(20)]
     finally:
         server.terminate()
         server.wait(timeout=30)
     return {
         "machine": machine(),
         "alerts_in_view": body["all_total"],
-        "first_request_ms_cache_empty": round(cold, 1),
+        "cold_cache_build_ms_done_at_start_up": cold_build(db),
+        "first_request_ms_after_start": round(cold, 1),
         "repeated_requests": stats(warm),
         "filtered_and_paged_requests": stats(filtered),
         "request_right_after_a_live_write": stats(after_write),

@@ -190,7 +190,7 @@ class Ingestor:
 
     # -- plumbing ---------------------------------------------------------------------------
     def _open(self) -> VizhiConnection:
-        return connect(self.db_path, Role.CORE, busy_timeout=self.write_timeout)
+        return connect(self.db_path, Role.CORE, busy_timeout=self.write_timeout, create=False)
 
     @staticmethod
     def _begin(conn: sqlite3.Connection) -> None:

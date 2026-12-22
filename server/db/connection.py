@@ -31,6 +31,10 @@ class ConnectionConfigError(RuntimeError):
     """A connection could not be given the settings every connection must have."""
 
 
+class DatabaseMissing(RuntimeError):
+    """The database file is not there. Only start-up may create a database."""
+
+
 class VizhiConnection(sqlite3.Connection):
     role: Role
     settings: dict[str, str | int]
@@ -99,13 +103,29 @@ def effective_settings(conn: sqlite3.Connection) -> dict[str, str | int]:
     return dict(conn.settings)
 
 
-def connect(path: str | Path, role: Role, busy_timeout: float = 5.0) -> VizhiConnection:
-    """Open a connection. `busy_timeout` is how long a write waits for another writer."""
+def connect(
+    path: str | Path, role: Role, busy_timeout: float = 5.0, *, create: bool = True
+) -> VizhiConnection:
+    """Open a connection. `busy_timeout` is how long a write waits for another writer.
+    With `create=False` a missing file raises DatabaseMissing instead of being created
+    (SQLite's `mode=rw`, so there is no gap between checking and opening)."""
     if str(path) in ("", ":memory:") or str(path).startswith("file::memory:"):
         raise ConnectionConfigError("in-memory databases cannot use WAL; give a file path")
-    conn = sqlite3.connect(
-        str(path), isolation_level=None, factory=VizhiConnection, timeout=busy_timeout
-    )
+    if create:
+        conn = sqlite3.connect(
+            str(path), isolation_level=None, factory=VizhiConnection, timeout=busy_timeout
+        )
+    else:
+        try:
+            conn = sqlite3.connect(
+                Path(path).absolute().as_uri() + "?mode=rw",
+                uri=True,
+                isolation_level=None,
+                factory=VizhiConnection,
+                timeout=busy_timeout,
+            )
+        except sqlite3.OperationalError as exc:
+            raise DatabaseMissing(f"the database file is missing: {Path(path).name}") from exc
     try:
         conn.role = Role(role)
         conn.row_factory = sqlite3.Row

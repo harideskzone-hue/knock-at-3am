@@ -9,7 +9,7 @@ function Kind({ kind }: { kind: "observed" | "calculated" }) {
   );
 }
 
-export function AlertDetail({ id, version }: { id: number; version: number }) {
+export function AlertDetail({ id, refresh }: { id: number; refresh: number }) {
   const [got, setGot] = useState<Result<Detail> | null>(null);
   const [tries, setTries] = useState(0);
   useEffect(() => {
@@ -18,7 +18,7 @@ export function AlertDetail({ id, version }: { id: number; version: number }) {
     setGot(null);
   }, [id, tries]);
   useEffect(() => {
-    void version;
+    void refresh;
     void tries;
     let live = true;
     void call<Detail>(`/api/alerts/${id}`).then((r) => {
@@ -27,7 +27,7 @@ export function AlertDetail({ id, version }: { id: number; version: number }) {
     return () => {
       live = false;
     };
-  }, [id, version, tries]);
+  }, [id, refresh, tries]);
 
   const back = (
     <p>

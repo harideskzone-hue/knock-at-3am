@@ -18,7 +18,7 @@ const NAV = [
 
 export function App() {
   const route = useRoute();
-  const { version, connection } = useLive();
+  const { refresh, connection } = useLive();
   const current = route.name === "alert" ? "alerts" : route.name;
   // What exists when the page opens is not "New"; alerts created after it are.
   useEffect(() => {
@@ -61,16 +61,16 @@ export function App() {
         </p>
       </header>
       <main id="content" tabIndex={-1}>
-        {route.name === "overview" && <Overview version={version} />}
-        {route.name === "alerts" && <AlertCentre params={route.params} version={version} />}
-        {route.name === "alert" && <AlertDetail id={route.id} version={version} />}
+        {route.name === "overview" && <Overview refresh={refresh} />}
+        {route.name === "alerts" && <AlertCentre params={route.params} refresh={refresh} />}
+        {route.name === "alert" && <AlertDetail id={route.id} refresh={refresh} />}
         {route.name === "import" && (
           <div className="import-screen">
             <h1>Import</h1>
             <ImportPanel />
           </div>
         )}
-        {route.name === "add" && <AddLogin version={version} />}
+        {route.name === "add" && <AddLogin refresh={refresh} />}
       </main>
       <footer>
         <HealthStatus />

@@ -5,10 +5,10 @@ const MIN_GAP_MS = 250; // refetch at most 4 times a second
 
 /**
  * The stream is only a hint; the database is the truth. Every `hello` (first connect and every
- * reconnect) and every `changed` bumps `version`, and pages refetch when it changes.
+ * reconnect) and every `changed` bumps `refresh`, and pages refetch when it changes.
  */
-export function useLive(): { version: number; connection: Connection } {
-  const [version, setVersion] = useState(0);
+export function useLive(): { refresh: number; connection: Connection } {
+  const [refresh, setRefresh] = useState(0);
   const [connection, setConnection] = useState<Connection>("connecting");
   const last = useRef(0);
   const timer = useRef<number | null>(null);
@@ -20,7 +20,7 @@ export function useLive(): { version: number; connection: Connection } {
       const fire = () => {
         timer.current = null;
         last.current = Date.now();
-        setVersion((v) => v + 1);
+        setRefresh((v) => v + 1);
       };
       if (wait <= 0) fire();
       else timer.current = window.setTimeout(fire, wait);
@@ -37,7 +37,7 @@ export function useLive(): { version: number; connection: Connection } {
       if (timer.current !== null) window.clearTimeout(timer.current);
     };
   }, []);
-  return { version, connection };
+  return { refresh, connection };
 }
 
 const seenAt = new Map<number, number>();

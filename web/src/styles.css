@@ -624,3 +624,24 @@ footer {
   font-size: 0.88rem;
   overflow-wrap: anywhere;
 }
+
+/* Narrow alert list: level, user and time share the first line of each card. */
+@media (max-width: 700px) {
+  table.alerts td[data-label="Level"],
+  table.alerts td[data-label="User"],
+  table.alerts td[data-label="Time"] {
+    display: inline-block;
+    width: auto;
+    padding-right: 0.2rem;
+  }
+  table.alerts td[data-label="Level"]::before,
+  table.alerts td[data-label="User"]::before,
+  table.alerts td[data-label="Time"]::before,
+  table.alerts td[data-label="Rule"]::before {
+    content: none;
+  }
+  table.alerts td[data-label="Rule"] {
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+}

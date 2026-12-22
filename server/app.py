@@ -19,7 +19,7 @@ from server.alerts_view import SnapshotCache, ordered_snapshot
 from server.api_alerts import build_alert_router
 from server.api_ingest import build_router
 from server.config import ALLOWED_HOSTS, CONTENT_SECURITY_POLICY, VERSION, WEB_DIST
-from server.db.connection import Role, connect
+from server.db.connection import DatabaseMissing, Role, connect
 from server.db.migrate import current_version, expected_schema_version
 from server.db.schema_check import verify_schema
 from server.ingest import COMPANY_TZ, WRITE_TIMEOUT_S, Ingestor
@@ -44,7 +44,7 @@ def check_database(path: Path) -> HealthResponse:
     if not path.is_file():
         return _error(None, f"database file is missing: {path.name}")
     try:
-        conn = connect(path, Role.CORE)
+        conn = connect(path, Role.CORE, create=False)
     except Exception as exc:
         return _error(None, f"cannot open database: {exc}")
     try:
@@ -91,7 +91,10 @@ def create_app(
         """Build the ordered view once at start-up, so the first reader does not wait."""
         if not db_path.is_file():
             return
-        conn = connect(db_path, Role.CORE)
+        try:
+            conn = connect(db_path, Role.CORE, create=False)
+        except Exception:  # noqa: BLE001 - a missing database is reported by /api/health
+            return
         try:
             ordered_snapshot(conn, COMPANY_TZ, cache=cache)
         except Exception:  # noqa: S110 - a broken database is reported by /api/health
@@ -120,6 +123,11 @@ def create_app(
     app.state.notifier = notifier
     app.state.cache = cache
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(ALLOWED_HOSTS))
+
+    @app.exception_handler(DatabaseMissing)
+    async def database_missing(_request: Request, exc: DatabaseMissing) -> JSONResponse:
+        # Never recreated by a request: only start-up prepares a database.
+        return JSONResponse({"detail": f"{exc}; nothing was read or stored"}, status_code=500)
 
     @app.middleware("http")
     async def security_headers(

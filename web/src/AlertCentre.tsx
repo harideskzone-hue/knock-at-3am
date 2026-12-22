@@ -13,7 +13,7 @@ function setHash(params: URLSearchParams) {
   window.location.hash = q ? `#/alerts?${q}` : "#/alerts";
 }
 
-export function AlertCentre({ params, version }: { params: URLSearchParams; version: number }) {
+export function AlertCentre({ params, refresh }: { params: URLSearchParams; refresh: number }) {
   const [got, setGot] = useState<Result<AlertList> | null>(null);
   const [tz, setTz] = useState("Asia/Kolkata");
   const [tries, setTries] = useState(0);
@@ -29,7 +29,7 @@ export function AlertCentre({ params, version }: { params: URLSearchParams; vers
   }, [key, page, tries]);
 
   useEffect(() => {
-    void version;
+    void refresh;
     void tries;
     const p = new URLSearchParams(key);
     const q = new URLSearchParams({
@@ -57,7 +57,7 @@ export function AlertCentre({ params, version }: { params: URLSearchParams; vers
     return () => {
       live = false;
     };
-  }, [key, page, version, tz, tries]);
+  }, [key, page, refresh, tz, tries]);
 
   const update = (k: string, v: string) => {
     const p = new URLSearchParams(key);

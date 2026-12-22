@@ -8,8 +8,8 @@ export type AlertDetail = S["AlertDetail"];
 export type Overview = S["Overview"];
 export type Dot = S["Dot"];
 export type LiveResult = S["LiveResult"];
-export type Level = "High" | "Medium" | "Low";
-export type RuleName = "BURST" | "TWO_CITY" | "NIGHT";
+export type Level = AlertItem["level"];
+export type RuleName = AlertItem["rule"];
 
 export type Result<T> =
   { ok: true; value: T } | { ok: false; status: number; busy: boolean; message: string };

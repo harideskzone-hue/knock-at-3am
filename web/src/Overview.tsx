@@ -7,7 +7,7 @@ import { alertHref } from "./route";
 
 const DAY = 86_400_000;
 
-export function Overview({ version }: { version: number }) {
+export function Overview({ refresh }: { refresh: number }) {
   const [end, setEnd] = useState<number | null>(null);
   const [got, setGot] = useState<Result<OverviewData> | null>(null);
   const [tries, setTries] = useState(0);
@@ -19,7 +19,7 @@ export function Overview({ version }: { version: number }) {
   }, [end, tries]);
 
   useEffect(() => {
-    void version;
+    void refresh;
     void tries;
     const q = end === null ? "" : `?end=${end}`;
     let live = true;
@@ -31,7 +31,7 @@ export function Overview({ version }: { version: number }) {
     return () => {
       live = false;
     };
-  }, [version, end, tries]);
+  }, [refresh, end, tries]);
 
   if (got === null) return <Loading what="the overview" />;
   if (!got.ok)

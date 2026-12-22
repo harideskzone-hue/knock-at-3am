@@ -190,7 +190,7 @@ def _fail(exc: IngestError) -> HTTPException:
 
 
 def _open(db_path: Path) -> sqlite3.Connection:
-    return connect(db_path, Role.CORE)
+    return connect(db_path, Role.CORE, create=False)
 
 
 def event_out(r: sqlite3.Row) -> EventOut:

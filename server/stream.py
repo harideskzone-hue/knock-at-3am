@@ -36,7 +36,7 @@ class ChangeNotifier:
     def current_state(self) -> str:
         if not self.db_path.is_file():  # never create a database by looking at it
             raise FileNotFoundError(f"database file is missing: {self.db_path.name}")
-        conn = connect(self.db_path, Role.CORE)
+        conn = connect(self.db_path, Role.CORE, create=False)
         try:
             return "-".join(str(n) for n in state_key(conn))
         finally:

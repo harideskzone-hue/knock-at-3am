@@ -151,3 +151,4 @@ Test paths are under `tests/`. Names with `*` stand for the whole file.
 | E8 | axe on every screen at both sizes; keyboard path | `e2e/test_phase3_ui.py::test_axe_finds_nothing_on_every_screen_at_both_sizes`, `::test_keyboard_only_overview_to_worst_alert_to_original_line_and_back` | done |
 | E9 | `make demo` from a clean clone with the network blocked; `make demo-reset` safety | `e2e/test_demo_offline.py` (run in the clean clone), `contract/test_demo_reset.py` | done |
 | E10 | Mutations: order reversed, REPEATS changes level, last page dropped, a rule left out, stream before commit, stale cache | `tools/mutate_phase3.py` (9 of 9 caught, each also by its own test alone) | done (tool) |
+| D68 | No request recreates a missing database; plain 500 | `contract/test_missing_database.py`, `e2e/test_health_page.py::test_page_shows_an_error_when_the_database_is_gone` | done |

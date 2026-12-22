@@ -15,7 +15,7 @@ function plusMinutes(local: string, n: number): string {
   return x.toISOString().slice(0, 16).replace("T", " ");
 }
 
-export function AddLogin({ version }: { version: number }) {
+export function AddLogin({ refresh }: { refresh: number }) {
   const [user, setUser] = useState("demo.user");
   const [city, setCity] = useState("Chennai");
   const [time, setTime] = useState(() => nowLocal(TZ));
@@ -146,17 +146,17 @@ export function AddLogin({ version }: { version: number }) {
           </div>
         )}
       </div>
-      <Newest version={version} user={user.trim().toLowerCase()} />
+      <Newest refresh={refresh} user={user.trim().toLowerCase()} />
     </div>
   );
 }
 
 /* The newest alerts for the user in the form, refetched when the server says something was stored: a new alert appears
    here without a reload, marked "New" for a short while. */
-function Newest({ version, user }: { version: number; user: string }) {
+function Newest({ refresh, user }: { refresh: number; user: string }) {
   const [got, setGot] = useState<Result<AlertList> | null>(null);
   useEffect(() => {
-    void version;
+    void refresh;
     if (!user) return;
     let live = true;
     const q = new URLSearchParams({ user, sort: "newest", limit: "8" });
@@ -168,7 +168,7 @@ function Newest({ version, user }: { version: number; user: string }) {
     return () => {
       live = false;
     };
-  }, [version, user]);
+  }, [refresh, user]);
   return (
     <section className="newest" aria-labelledby="newest-heading" data-testid="newest-panel">
       <h2 id="newest-heading">

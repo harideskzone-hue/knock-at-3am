@@ -257,7 +257,7 @@ def build_alert_router(db_path: Path, tz: str, cache: SnapshotCache | None = Non
     snapshot_cache = cache if cache is not None else SnapshotCache()
 
     def _open() -> sqlite3.Connection:
-        return connect(db_path, Role.CORE)
+        return connect(db_path, Role.CORE, create=False)
 
     def _read(conn: sqlite3.Connection) -> list[Entry]:
         return ordered_snapshot(conn, tz, cache=snapshot_cache)
