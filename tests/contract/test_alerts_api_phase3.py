@@ -504,3 +504,72 @@ def test_medium_and_low_keep_their_order_reasons(sample: TestClient) -> None:
     assert low["level"] == "Low"
     assert "A successful night login, not part of any other alert" in low["why"]
     assert low["limits_text"] == ["A successful login from 01:00 to 04:00 company time"]
+
+
+def test_no_detail_why_line_uses_a_rule_code(client: TestClient) -> None:
+    night = T0 - 8 * 3_600_000  # 02:30 company time
+    post(
+        client,
+        live("mani", night, "Chennai", True),
+        live("mani", night + 30 * MIN, "Amsterdam", True),
+    )  # one TWO_CITY alert and two NIGHT alerts sharing its records
+    items = client.get("/api/alerts").json()["items"]
+    assert sorted(a["rule"] for a in items) == ["NIGHT", "NIGHT", "TWO_CITY"]
+    whys = {a["rule"]: client.get(f"/api/alerts/{a['id']}").json()["why"] for a in items}
+    assert "Also found by another rule: a successful night login" in whys["TWO_CITY"]
+    assert "Also found by another rule: logins from two far-apart cities" in whys["NIGHT"]
+    for lines in whys.values():
+        for line in lines:
+            assert not any(code in line for code in ("BURST", "TWO_CITY", "NIGHT")), line
+            assert "Also part of" not in line, line
+
+
+# ---- Final safety fix 1: a mistyped year must not empty the chart -------------------------------
+@pytest.fixture
+def own_sample() -> Iterator[TestClient]:
+    """The sample in a database of its own, for a test that adds to it."""
+    import tempfile
+
+    from server.main import prepare_database
+
+    with tempfile.TemporaryDirectory() as tmp:
+        db = Path(tmp) / "own.db"
+        prepare_database(db)
+        with TestClient(create_app(db), base_url=BASE) as c:
+            body = (REPO / "samples" / "sample_logins.csv").read_bytes()
+            r = c.post("/api/imports", params={"file_name": "s.csv"}, content=body, headers=CSV)
+            assert r.status_code == 200, r.text
+            yield c
+
+
+def test_a_login_in_2062_does_not_move_the_window(own_sample: TestClient) -> None:
+    sample = own_sample
+    before = sample.get("/api/overview").json()
+    r = sample.post(
+        "/api/events",
+        content=json.dumps([live("typo", 2_916_939_600_000, "Chennai", True)]),  # 2062
+        headers=JSON,
+    )
+    assert r.status_code == 201, r.text
+    try:
+        o = sample.get("/api/overview").json()
+        assert (o["first_day"], o["last_day"]) == ("2026-11-23", "2026-12-23")
+        assert o["dots"]["days"] == before["dots"]["days"]
+        assert len(o["dots"]["items"]) == len(before["dots"]["items"]) == 5_426
+        # (the sample's own last row, 23 Dec 04:44:15, is a clock problem until 04:39:15 IST)
+        assert o["dots"]["after"] == 1
+        assert o["clock_problems"] == before["clock_problems"] + 1
+        assert o["records"] == before["records"] + 1  # still stored and counted
+        night = [a for a in all_items(sample) if a["user_key"] == "typo"]
+        assert [a["rule"] for a in night] == ["NIGHT"]  # its alert is stored and listed
+        assert o["alerts"]["total"] == before["alerts"]["total"] + 1
+    finally:
+        pass  # the database is this test's own
+
+
+def test_only_future_records_use_the_latest_one(client: TestClient) -> None:
+    post(client, live("typo", 2_916_939_600_000, "Chennai", True))
+    o = client.get("/api/overview").json()
+    assert o["first_day"] == o["last_day"] == "2062-06-08"
+    assert o["dots"]["days"][-1] == "2062-06-08" and len(o["dots"]["items"]) == 1
+    assert o["clock_problems"] == 1

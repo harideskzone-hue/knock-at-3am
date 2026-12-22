@@ -169,3 +169,14 @@ Test paths are under `tests/`. Names with `*` stand for the whole file.
 | 7 | Earlier imports: files only, totals count files only, live logins one line, one heading | `contract/test_ingest_api.py::test_the_import_list_holds_files_only_and_counts_live_logins_apart`, `e2e/test_phase31_ui.py::test_earlier_imports_lists_files_and_live_logins_as_one_line` | done |
 | 8 | Add a login: what the batch buttons do, the result choice for "Send login" only, "then a success" raises High without a reload | `e2e/test_phase31_ui.py::test_add_a_login_says_what_the_buttons_do_and_a_guess_raises_high` | done |
 | Mut | Mutations: missing success text, UTC date, canvas hit off by 20 px, live batches listed as files (and the 9 of Phase 3) | `tools/mutate_phase3.py` (13 of 13 caught, each also by its own test alone); `tools/mutate_rules.py` (37 of 37) | done (tool) |
+
+## Final safety fixes (event day)
+
+| # | Requirement | Test | Status |
+|---|---|---|---|
+| 1 | A mistyped year does not move the Overview window or date range (latest record with no clock problem, FUTURE_MS; only clock problems: the latest one); a line says how many logins have a future date; the login and its alert are stored, counted and listed | `contract/test_alerts_api_phase3.py::test_a_login_in_2062_does_not_move_the_window`, `::test_only_future_records_use_the_latest_one`, `e2e/test_final_safety.py::test_a_login_dated_2062_keeps_the_chart_and_says_so` | done |
+| 1b | Add a login asks "This date is outside your data. Send anyway?" for a time more than 1 day ahead or before the first stored login; Cancel sends nothing | `e2e/test_final_safety.py::test_add_a_login_asks_before_sending_a_date_outside_the_data` | done |
+| 2 | TOO_FAST from the smallest gap, one walk over two sorted lists; same answer as every pair; 40,000 alternating logins ordered in under 2 s | `contract/test_too_fast_speed.py` (both), `property/test_order_agreement.py` | done (0.27 s, was 20.08 s) |
+| 3 | Out-of-range times are 422 in every endpoint that takes one | `contract/test_time_bounds.py` | done |
+| 4 | Detail: "Also part of a BURST alert" in plain words, all three rules | `unit/test_explain.py::test_also_part_of_another_rule_in_plain_words`, `contract/test_alerts_api_phase3.py::test_no_detail_why_line_uses_a_rule_code` | done |
+| 5 | The exact stage demo from a fresh demo database, Overview open in a second window, no reload | `e2e/test_final_safety.py::test_the_stage_demo` | done |

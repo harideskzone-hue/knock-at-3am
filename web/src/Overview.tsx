@@ -121,6 +121,13 @@ export function Overview({ refresh }: { refresh: number }) {
               : "no dates"}
           </span>
         </p>
+        {o.clock_problems > 0 && (
+          <p className="future-dates bad" data-testid="future-dates">
+            {o.clock_problems === 1
+              ? "1 login has a future date. Check its year."
+              : `${num(o.clock_problems)} logins have a future date. Check their years.`}
+          </p>
+        )}
       </section>
       {!empty && (
         <section className="chart-panel" aria-labelledby="chart-heading">

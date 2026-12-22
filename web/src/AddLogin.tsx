@@ -3,9 +3,10 @@ import { type AlertList, call, type LiveResult, postEvents, type Result } from "
 import { LevelTag, NewMark, Problem, RULE_WORDS } from "./common";
 import { noteNewest } from "./live";
 import { alertHref } from "./route";
-import { nowLocal, plural } from "./time";
+import { localTimeToUtc, nowLocal, plural } from "./time";
 
 const TZ = "Asia/Kolkata";
+const DAY = 86_400_000;
 
 function plusMinutes(local: string, n: number): string {
   const [d = "", t = ""] = local.split(" ");
@@ -22,8 +23,26 @@ export function AddLogin({ refresh }: { refresh: number }) {
   const [ok, setOk] = useState(true);
   const [busy, setBusy] = useState(false);
   const [out, setOut] = useState<Result<LiveResult> | null>(null);
+  const [first, setFirst] = useState<number | null>(null); // the first stored login (UTC ms)
+  const [ask, setAsk] = useState<unknown[] | null>(null); // waiting for "Send anyway"
 
   useEffect(() => setTime(nowLocal(TZ)), []);
+  useEffect(() => {
+    void refresh;
+    void call<{ items: { ts_utc: number }[] }>("/api/records?limit=1").then((r) => {
+      if (r.ok) setFirst(r.value.items[0]?.ts_utc ?? null);
+    });
+  }, [refresh]);
+
+  /* A time more than a day ahead, or before the first stored login, is asked about first. */
+  function trySend(items: unknown[]) {
+    const t = localTimeToUtc(time, TZ);
+    const outside = t > Date.now() + DAY || (first !== null && t < first);
+    if (outside) {
+      setOut(null);
+      setAsk(items);
+    } else void send(items);
+  }
 
   const failures = () =>
     [0, 1, 2, 3, 4].map((i) => ({ user, city, time: plusMinutes(time, i), success: false }));
@@ -46,7 +65,7 @@ export function AddLogin({ refresh }: { refresh: number }) {
         className="add-form"
         onSubmit={(e) => {
           e.preventDefault();
-          void send([{ user, city, time, success: ok }]);
+          trySend([{ user, city, time, success: ok }]);
         }}
       >
         <label>
@@ -116,7 +135,7 @@ export function AddLogin({ refresh }: { refresh: number }) {
               type="button"
               disabled={busy}
               aria-describedby="burst-help"
-              onClick={() => void send(failures())}
+              onClick={() => trySend(failures())}
             >
               Send 5 failed logins
             </button>
@@ -125,10 +144,7 @@ export function AddLogin({ refresh }: { refresh: number }) {
               disabled={busy}
               aria-describedby="burst-help"
               onClick={() =>
-                void send([
-                  ...failures(),
-                  { user, city, time: plusMinutes(time, 5), success: true },
-                ])
+                trySend([...failures(), { user, city, time: plusMinutes(time, 5), success: true }])
               }
             >
               Send 5 failed logins, then a success
@@ -136,6 +152,24 @@ export function AddLogin({ refresh }: { refresh: number }) {
           </div>
         </div>
       </form>
+      {ask && (
+        <div className="problem" role="alert" data-testid="outside-question">
+          <p>This date is outside your data. Send anyway?</p>
+          <button
+            type="button"
+            onClick={() => {
+              const items = ask;
+              setAsk(null);
+              void send(items);
+            }}
+          >
+            Send anyway
+          </button>{" "}
+          <button type="button" onClick={() => setAsk(null)}>
+            Cancel
+          </button>
+        </div>
+      )}
       <div aria-live="polite" data-testid="add-result">
         {busy && <p role="status">Sending…</p>}
         {out && !out.ok && <Problem message={out.message} busy={out.busy} />}

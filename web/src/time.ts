@@ -65,3 +65,14 @@ export const num = (n: number) => n.toLocaleString("en-US");
 export function plural(n: number, word: string): string {
   return `${num(n)} ${n === 1 ? word : `${word}s`}`;
 }
+
+/** UTC ms of a company-local "YYYY-MM-DD HH:MM" (NaN if it is not one). */
+export function localTimeToUtc(text: string, tz: string): number {
+  const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/.exec(text.trim());
+  if (!m) return Number.NaN;
+  const [y, mo, d, h, mi] = m.slice(1).map(Number) as [number, number, number, number, number];
+  const wall = Date.UTC(y, mo - 1, d, h, mi);
+  let guess = wall - offsetMs(wall, tz);
+  guess = wall - offsetMs(guess, tz);
+  return guess;
+}

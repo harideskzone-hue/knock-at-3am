@@ -163,7 +163,10 @@ def test_why_lines_replace_what_the_fact_already_says() -> None:
         too_fast=False,
         repeats=1,
         user_name="aishwarya",
-    ) == ["The password may have been guessed", "Also part of a NIGHT alert"]
+    ) == [
+        "The password may have been guessed",
+        "Also found by another rule: a successful night login",
+    ]
     assert why_lines(
         reasons=(
             "Would need 37,382 km/h to make both successful logins in person",
@@ -181,3 +184,26 @@ def test_why_lines_replace_what_the_fact_already_says() -> None:
     assert why_lines(reasons=(plain,), guessed=False, too_fast=False, repeats=1, user_name="x") == [
         plain
     ]
+
+
+@pytest.mark.parametrize(
+    ("reason", "plain"),
+    [
+        ("Also part of a BURST alert", "Also found by another rule: a burst of failed logins"),
+        (
+            "Also part of a TWO_CITY alert",
+            "Also found by another rule: logins from two far-apart cities",
+        ),
+        ("Also part of a NIGHT alert", "Also found by another rule: a successful night login"),
+        (
+            "Also part of a BURST alert and a NIGHT alert",
+            "Also found by other rules: a burst of failed logins and a successful night login",
+        ),
+    ],
+)
+def test_also_part_of_another_rule_in_plain_words(reason: str, plain: str) -> None:
+    from engine.explain import why_lines
+
+    assert why_lines(
+        reasons=(reason,), guessed=False, too_fast=False, repeats=1, user_name="x"
+    ) == [plain]

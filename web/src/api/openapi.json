@@ -1989,6 +1989,7 @@
             "schema": {
               "anyOf": [
                 {
+                  "maximum": 253402300799999,
                   "minimum": 0,
                   "type": "integer"
                 },
@@ -2008,6 +2009,7 @@
             "schema": {
               "anyOf": [
                 {
+                  "maximum": 253402300799999,
                   "minimum": 0,
                   "type": "integer"
                 },
@@ -2656,6 +2658,7 @@
             "schema": {
               "anyOf": [
                 {
+                  "maximum": 253402128000000,
                   "minimum": 0,
                   "type": "integer"
                 },
@@ -2704,6 +2707,7 @@
             "schema": {
               "anyOf": [
                 {
+                  "maximum": 253402300799999,
                   "minimum": 0,
                   "type": "integer"
                 },
@@ -2721,6 +2725,7 @@
             "schema": {
               "anyOf": [
                 {
+                  "maximum": 253402300799999,
                   "minimum": 0,
                   "type": "integer"
                 },

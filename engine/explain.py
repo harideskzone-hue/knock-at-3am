@@ -91,6 +91,22 @@ def plain_limits(rule: Rule, p: Mapping[str, int | float | str | bool]) -> str:
 
 
 GUESS_REASON_START = "A login from the same city succeeded after the failures"
+ALSO_START = "Also part of "  # order-1: "Also part of a BURST alert and a NIGHT alert"
+RULE_PLAIN = {
+    "BURST": "a burst of failed logins",
+    "TWO_CITY": "logins from two far-apart cities",
+    "NIGHT": "a successful night login",
+}
+
+
+def _also_plain(reason: str) -> str:
+    """order-1's "Also part of a BURST alert ..." in plain words, without rule codes."""
+    codes = [c.removeprefix("a ").removesuffix(" alert") for c in
+             reason.removeprefix(ALSO_START).split(" and ")]  # fmt: skip
+    words = " and ".join(RULE_PLAIN.get(c, c) for c in codes)
+    return f"Also found by {'another rule' if len(codes) == 1 else 'other rules'}: {words}"
+
+
 FAST_REASON_START = "Would need "
 
 
@@ -111,7 +127,7 @@ def why_lines(
         out.append("No one could make both successful logins in person")
     repeat_reason = f"{repeats} alerts like this for {user_name}"
     out += [
-        r
+        _also_plain(r) if r.startswith(ALSO_START) else r
         for r in reasons
         if not r.startswith((GUESS_REASON_START, FAST_REASON_START)) and r != repeat_reason
     ]

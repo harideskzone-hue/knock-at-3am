@@ -30,6 +30,10 @@ RuleName = Literal["NIGHT", "BURST", "TWO_CITY"]
 LevelName = Literal["High", "Medium", "Low"]
 RULES: tuple[RuleName, ...] = ("BURST", "TWO_CITY", "NIGHT")
 LEVEL_NAMES: tuple[LevelName, ...] = ("High", "Medium", "Low")
+# The largest times taken in a query (UTC ms): the last stored millisecond (D54), and for the
+# overview's `end` two days less, because its window runs to the end of a company day.
+MAX_TS = 253_402_300_799_999  # 9999-12-31T23:59:59.999Z
+MAX_END = 253_402_128_000_000  # 9999-12-30T00:00Z
 MAX_DOTS = 6000  # above this many logins in the window, dots are combined (and the page says so)
 
 
@@ -212,6 +216,15 @@ def _day(ts: int, tz: str) -> date:
     return datetime.fromtimestamp(ts // 1000, ZoneInfo(tz)).date()
 
 
+def _later_end(last_day: date, days: int, tz: str) -> int | None:
+    """`end` for the next window, or None when it would pass the last time a query takes."""
+    try:
+        later = _midnight(last_day + timedelta(days=days + 1), tz) - 1
+    except (OverflowError, ValueError):
+        return None
+    return later if later <= MAX_END else None
+
+
 def _midnight(d: date, tz: str) -> int:
     """UTC ms of the first moment of company day d."""
     return int(datetime(d.year, d.month, d.day, tzinfo=ZoneInfo(tz)).timestamp() * 1000)
@@ -301,8 +314,12 @@ def build_alert_router(db_path: Path, tz: str, cache: SnapshotCache | None = Non
         rule: RuleName | None = None,
         level: LevelName | None = None,
         user: str | None = Query(None, max_length=256),
-        since: int | None = Query(None, ge=0, description="UTC ms; groups ending earlier are out"),
-        until: int | None = Query(None, ge=0, description="UTC ms; groups starting later are out"),
+        since: int | None = Query(
+            None, ge=0, le=MAX_TS, description="UTC ms; groups ending earlier are out"
+        ),
+        until: int | None = Query(
+            None, ge=0, le=MAX_TS, description="UTC ms; groups starting later are out"
+        ),
         sort: Literal["worst", "newest"] = "worst",
         limit: int = Query(50, ge=1, le=500),
         offset: int = Query(0, ge=0),
@@ -446,7 +463,10 @@ def build_alert_router(db_path: Path, tz: str, cache: SnapshotCache | None = Non
     def overview(
         days: int = Query(30, ge=1, le=3660, description="company calendar days shown"),
         end: int | None = Query(
-            None, ge=0, description="UTC ms; the window ends with the company day holding it"
+            None,
+            ge=0,
+            le=MAX_END,
+            description="UTC ms; the window ends with the company day holding it",
         ),
     ) -> Overview:
         conn = _open()
@@ -456,6 +476,15 @@ def build_alert_router(db_path: Path, tz: str, cache: SnapshotCache | None = Non
             n_records, first, last = conn.execute(
                 "SELECT count(*), min(ts_utc), max(ts_utc) FROM event"
             ).fetchone()
+            # A mistyped year must not move the window: it ends at the latest record with no
+            # clock problem (FUTURE_MS), or at the latest record when every record has one.
+            sound = conn.execute(
+                "SELECT ts_utc FROM event WHERE ts_utc <= received_at + ?"
+                " ORDER BY ts_utc DESC LIMIT 1",
+                (FUTURE_MS,),
+            ).fetchone()
+            if sound is not None:
+                last = sound[0]
             rejected = conn.execute(
                 "SELECT count(*) FROM rejected_row WHERE reason != ?", (SKIPPED,)
             ).fetchone()[0]
@@ -571,9 +600,7 @@ def build_alert_router(db_path: Path, tz: str, cache: SnapshotCache | None = Non
                 before=before,
                 after=after,
                 earlier_end=frm - 1 if before else None,
-                later_end=(
-                    _midnight(last_day + timedelta(days=days + 1), tz) - 1 if after else None
-                ),
+                later_end=_later_end(last_day, days, tz) if after else None,
                 combined=combined,
                 combined_note=note,
                 items=dots,
@@ -585,8 +612,8 @@ def build_alert_router(db_path: Path, tz: str, cache: SnapshotCache | None = Non
 
     @router.get("/records", response_model=RecordPage)
     def records(
-        since: int | None = Query(None, ge=0),
-        until: int | None = Query(None, ge=0),
+        since: int | None = Query(None, ge=0, le=MAX_TS),
+        until: int | None = Query(None, ge=0, le=MAX_TS),
         limit: int = Query(100, ge=1, le=500),
         offset: int = Query(0, ge=0),
     ) -> RecordPage:

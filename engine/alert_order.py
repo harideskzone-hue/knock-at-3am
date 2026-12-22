@@ -109,18 +109,23 @@ def _too_fast(a: OrderInput, places: Mapping[int, PlacePoint]) -> float | None:
         return None
     p, q = a.pair
     distance = km(places[p], places[q])
-    at_p = [r.ts_utc for r in a.records if r.success and r.place_id == p]
-    at_q = [r.ts_utc for r in a.records if r.success and r.place_id == q]
-    best: float | None = None
-    for x in at_p:
-        for y in at_q:
-            gap = abs(x - y)
-            if gap > FAST_WITHIN_MS:
-                continue
-            speed = distance / (max(gap, MIN_GAP_MS) / 3_600_000)
-            if speed > FAST_KMH and (best is None or speed > best):
-                best = speed
-    return best
+    at_p = sorted(r.ts_utc for r in a.records if r.success and r.place_id == p)
+    at_q = sorted(r.ts_utc for r in a.records if r.success and r.place_id == q)
+    if not at_p or not at_q:
+        return None
+    # The fastest pair is the closest pair: one walk over the two sorted lists finds it.
+    i = j = 0
+    gap = abs(at_p[0] - at_q[0])
+    while i < len(at_p) and j < len(at_q):
+        gap = min(gap, abs(at_p[i] - at_q[j]))
+        if at_p[i] < at_q[j]:
+            i += 1
+        else:
+            j += 1
+    if gap > FAST_WITHIN_MS:
+        return None
+    speed = distance / (max(gap, MIN_GAP_MS) / 3_600_000)
+    return speed if speed > FAST_KMH else None
 
 
 def _clock(ts: int, tz: str) -> str:

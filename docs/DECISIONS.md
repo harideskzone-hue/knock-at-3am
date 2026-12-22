@@ -168,3 +168,8 @@ Supervisor rulings: the 167.8 ms gapless-history miss (D55) is accepted as a kno
 ## Event day (23 Dec 2026)
 
 - **D77. Order note.** Shown everywhere, API included: "Ordered by fixed, visible rules." (was "Ordered by fixed rules. No AI score yet."). Order-1 itself is unchanged.
+- **D78. Window end ignores clock problems.** The Overview's default window and its date range end at the latest record with no clock problem (`ts_utc <= received_at + FUTURE_MS`, the existing rule); if every record has one, at the latest record. Such records stay stored, counted and listed; a line says "1 login has a future date. Check its year." No rule or level changes.
+- **D79. Add a login asks about outside dates.** More than 1 day ahead of now, or before the first stored login: "This date is outside your data. Send anyway?" with Send anyway / Cancel. Nothing is sent before the answer.
+- **D80. TOO_FAST from the smallest gap.** The highest speed is the smallest gap, so one walk over the two sorted success-time lists replaces every-pair comparison. Same answers (checked against every pair on 3,000 random cases and by the slow reference order).
+- **D81. Time limits in queries.** `since`/`until` take 0 to 9999-12-31T23:59:59.999Z (the stored-date limit, D54); the Overview `end` up to 9999-12-30T00:00Z, because its window runs to the end of a company day. Anything else is 422. `later_end` is left out when it would pass that limit.
+- **D82. Other rules in plain words.** order-1's "Also part of a BURST alert" is shown as "Also found by another rule: a burst of failed logins" (TWO_CITY: "logins from two far-apart cities", NIGHT: "a successful night login"). The stored reason is unchanged.
