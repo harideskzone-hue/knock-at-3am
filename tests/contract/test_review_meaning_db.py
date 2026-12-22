@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from server.db.connection import Role, connect
+from server.db.connection import Role, VizhiConnection, connect
 
 LINK = (
     "INSERT INTO case_link(case_id, strength, reason, user_a, user_b, review_id)"
@@ -39,6 +39,7 @@ def conn(request: pytest.FixtureRequest, seeded_path: Path) -> Iterator[sqlite3.
 def test_verified_link_with_a_not_them_review_is_accepted_for_core_only(
     conn: sqlite3.Connection,
 ) -> None:
+    assert isinstance(conn, VizhiConnection)
     if conn.role is Role.LEARNER:  # R9
         with pytest.raises(sqlite3.DatabaseError, match="learner may not"):
             conn.execute(LINK, (1,))

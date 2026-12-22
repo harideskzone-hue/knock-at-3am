@@ -121,7 +121,12 @@ def connect(path: str | Path, role: Role) -> VizhiConnection:
             # Ruling R9: the learner never inserts a verified link, even with a matching review.
             # A TEMP trigger lives in this connection only, so it is not in the stored schema,
             # and the authorizer below stops the learner dropping it.
-            conn.execute(_LEARNER_TEMP_TRIGGER)
+            try:
+                conn.execute(_LEARNER_TEMP_TRIGGER)
+            except sqlite3.OperationalError as exc:
+                raise ConnectionConfigError(
+                    f"cannot protect a learner connection ({exc}); migrate the database first"
+                ) from exc
             conn.set_authorizer(_learner_authorizer)  # last: it also blocks PRAGMA
     except BaseException:
         conn.close()

@@ -49,3 +49,9 @@ def test_checker_catches_connections_made_elsewhere() -> None:
 
 def test_checker_allows_unrelated_sqlite3_use() -> None:
     assert check_source("import sqlite3\nclass E(sqlite3.DatabaseError): pass\n", "x.py") == []
+
+
+def test_a_learner_connection_needs_a_migrated_database(tmp_path: Path) -> None:
+    """No silent fallback: without the table the learner's protection cannot be installed."""
+    with pytest.raises(ConnectionConfigError, match="migrate"):
+        connect(tmp_path / "empty.db", Role.LEARNER)
