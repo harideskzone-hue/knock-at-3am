@@ -74,8 +74,8 @@ def test_upgrade_from_version_2_keeps_data(tmp_path: Path) -> None:
     conn = connect(path, Role.CORE)
     assert migrate(conn, old) == [1, 2]
     seed_all(conn)
-    assert migrate(conn) == [3]
-    assert current_version(conn) == 3
+    assert migrate(conn) == [3, 4]
+    assert current_version(conn) == 4
     assert conn.execute("SELECT rows_skipped FROM import_batch").fetchone()[0] == 0
     assert conn.execute("SELECT COUNT(*) FROM event").fetchone()[0] == 1
     conn.close()

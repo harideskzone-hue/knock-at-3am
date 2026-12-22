@@ -22,8 +22,8 @@ def schema(conn: sqlite3.Connection) -> list[tuple[str, str, str | None]]:
 def test_runs_on_an_empty_database(tmp_path: Path) -> None:
     conn = connect(tmp_path / "e.db", Role.CORE)
     assert current_version(conn) == 0
-    assert migrate(conn) == [1, 2, 3]
-    assert current_version(conn) == 3
+    assert migrate(conn) == [1, 2, 3, 4]
+    assert current_version(conn) == 4
     names = {r["name"] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert set(ALL_TABLES) <= names
     conn.close()
@@ -42,7 +42,7 @@ def test_running_twice_changes_nothing(tmp_path: Path) -> None:
 
 def test_a_second_connection_sees_it_as_already_migrated(tmp_path: Path) -> None:
     path = tmp_path / "t.db"
-    for expected in ([1, 2, 3], []):
+    for expected in ([1, 2, 3, 4], []):
         conn = connect(path, Role.CORE)
         assert migrate(conn) == expected
         conn.close()
@@ -117,4 +117,5 @@ def test_shipped_migrations_directory_is_the_one_tested() -> None:
         "0001_initial.sql",
         "0002_verified_needs_not_them.sql",
         "0003_close_learner_holes.sql",
+        "0004_rule_coverage.sql",
     ]

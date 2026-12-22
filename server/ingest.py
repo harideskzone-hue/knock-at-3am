@@ -13,12 +13,13 @@ import sqlite3
 import time
 import uuid
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Literal
 
 from engine.csvparse import ParsedRow, parse_csv, parse_fields
 from engine.ordering import OrderKey
+from server.alerts_store import RulesOutcome, apply_rules
 from server.db import audit
 from server.db.connection import Role, VizhiConnection, connect
 from server.places_seed import load_matcher
@@ -47,6 +48,11 @@ class DuplicateFile(IngestError):
             f"This exact file was already imported as '{earlier_name}' "
             f"(import #{earlier_batch_id}). Nothing was stored."
         )
+
+
+class RulesFailed(IngestError):
+    """The rules could not run. The records were NOT stored: a stored record without its alerts
+    must be impossible."""
 
 
 class BusyError(IngestError):
@@ -98,6 +104,8 @@ class ImportOutcome:
     rows_skipped_failed: int = 0
     needs_choice: bool = False
     warnings: tuple[str, ...] = ()
+    alerts_created: int = 0
+    alerts_extended: int = 0
 
     def summary(self) -> str:
         head = "Preview (nothing stored): " if self.dry_run else ""
@@ -125,6 +133,7 @@ class LiveOutcome:
     duplicates: list[bool]
     clock_problems: int
     unknown_city: int = 0
+    alerts: list[int] = field(default_factory=list)  # alerts created or extended
 
 
 @dataclass
@@ -168,12 +177,14 @@ class Ingestor:
         write_timeout: float = WRITE_TIMEOUT_S,
         clock: Callable[[], int] | None = None,
         before_commit: Callable[[], None] | None = None,
+        after_events: Callable[[], None] | None = None,
     ) -> None:
         self.db_path = Path(db_path)
         self.company_tz = company_tz
         self.write_timeout = write_timeout
         self._clock = clock or (lambda: int(time.time() * 1000))
         self._before_commit = before_commit
+        self._after_events = after_events
 
     # -- plumbing ---------------------------------------------------------------------------
     def _open(self) -> VizhiConnection:
@@ -192,6 +203,18 @@ class Ingestor:
     def _rollback(conn: sqlite3.Connection) -> None:
         if conn.in_transaction:
             conn.execute("ROLLBACK")
+
+    def _rules(self, conn: sqlite3.Connection, event_ids: list[int], now: int) -> RulesOutcome:
+        """Run the rules inside this transaction. Any failure stores nothing."""
+        if self._after_events is not None:
+            self._after_events()  # records written, alerts not yet: the test kill point
+        try:
+            return apply_rules(conn, event_ids, tz=self.company_tz, now=now)
+        except Exception as exc:
+            raise RulesFailed(
+                f"the alert rules could not run ({type(exc).__name__}: {exc}); "
+                "nothing was stored, send again"
+            ) from exc
 
     def _commit(self, conn: sqlite3.Connection) -> None:
         if self._before_commit is not None:
@@ -338,6 +361,13 @@ class Ingestor:
                     " VALUES (?,?,?,?)",
                     ((batch_id, ln, raw, why) for ln, raw, why in sorted(bad + skipped)),
                 )
+                new_ids = [
+                    r[0]
+                    for r in conn.execute(
+                        "SELECT id FROM event WHERE batch_id = ? ORDER BY id", (batch_id,)
+                    )
+                ]
+                found = self._rules(conn, new_ids, now)
                 audit.append(
                     conn,
                     ts=now,
@@ -363,7 +393,11 @@ class Ingestor:
                     ),
                 )
                 self._commit(conn)
-                return _with_batch(outcome, batch_id)
+                return replace(
+                    _with_batch(outcome, batch_id),
+                    alerts_created=found.created,
+                    alerts_extended=found.extended,
+                )
             except BaseException:
                 self._rollback(conn)
                 raise
@@ -480,6 +514,7 @@ class Ingestor:
                 for i, row in enumerate(parsed):
                     if ids[i] is None and row.event_id is not None:
                         ids[i] = by_event_id[row.event_id]
+                found = self._rules(conn, [int(ids[i] or 0) for i, _ in fresh], now)
                 audit.append(
                     conn,
                     ts=now,
@@ -491,7 +526,9 @@ class Ingestor:
                     ),
                 )
                 self._commit(conn)
-                return LiveOutcome(batch_id, [int(x or 0) for x in ids], dup, future, unknown)
+                return LiveOutcome(
+                    batch_id, [int(x or 0) for x in ids], dup, future, unknown, found.alert_ids
+                )
             except BaseException:
                 self._rollback(conn)
                 raise
@@ -563,4 +600,5 @@ __all__ = [
     "LiveOutcome",
     "LiveRejected",
     "OverlapChoiceNeeded",
+    "RulesFailed",
 ]
