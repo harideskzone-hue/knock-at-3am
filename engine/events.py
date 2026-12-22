@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import unicodedata
 from dataclasses import dataclass
 
 from engine.ordering import OrderKey
@@ -50,8 +51,8 @@ class LoginEvent:
         _pos("received_at", self.received_at, 0)
         _pos("batch_id", self.batch_id)
         _pos("line_no", self.line_no)
-        if self.user_key != self.user_name.strip().lower():
-            raise ValueError("user_key must be user_name trimmed and lower case")
+        if self.user_key != unicodedata.normalize("NFC", self.user_name.strip().lower()):
+            raise ValueError("user_key must be user_name trimmed and lower case (NFC)")
         if type(self.raw_text) is not str or not self.raw_text:
             raise ValueError("raw_text must be the original line")
         if not isinstance(self.order_key, OrderKey):

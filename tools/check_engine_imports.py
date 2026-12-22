@@ -26,6 +26,8 @@ ALLOWED = frozenset(
         "re",
         "types",
         "typing",
+        "unicodedata",
+        "zoneinfo",
         "engine",
     }
 )
