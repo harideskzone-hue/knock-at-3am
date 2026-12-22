@@ -335,3 +335,28 @@ def test_a_skip_that_would_drop_a_failed_login_is_409_with_the_counts(
 def test_the_import_result_carries_warnings(client: TestClient) -> None:
     body = post_csv(client, HEAD + "a,02/01/2026 10:00,Chennai,true\n").json()
     assert len(body["warnings"]) == 1 and "day-first" in body["warnings"][0]
+
+
+@pytest.mark.parametrize(
+    "when", ["1970-01-01 00:00:00", "9999-12-31T23:59:59-14:00", "0001-01-01T00:00:00Z"]
+)
+def test_a1_an_impossible_live_time_gets_the_normal_rejection(
+    client: TestClient, seeded: Path, when: str
+) -> None:
+    body = {"user": "ravi", "time": when, "city": "Chennai", "success": True}
+    r = client.post("/api/events", content=json.dumps(body), headers=JSON)
+    assert r.status_code == 422, r.text
+    assert r.json()["detail"].startswith("item 1: ")
+    assert stored(seeded) == 0
+
+
+def test_a1_an_impossible_time_in_a_file_rejects_one_row(client: TestClient) -> None:
+    r = post_csv(
+        client,
+        HEAD
+        + "ravi,1970-01-01 00:00:00,Chennai,true\n"
+        + "ravi,9999-12-31T23:59:59-14:00,Chennai,true\n"
+        + ROW,
+    )
+    assert r.status_code == 200, r.text
+    assert (r.json()["rows_ok"], r.json()["rows_bad"]) == (1, 2)

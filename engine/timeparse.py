@@ -75,9 +75,20 @@ def parse_time(text: str, company_tz: str) -> ParsedTime | TimeProblem:
         return TimeProblem(f"'{t}' is not a real date and time.")
     if year < 1970:
         return TimeProblem(f"'{t}' is before 1970, which VIZHI cannot store.")
+    try:
+        return _to_utc(t, naive, m[8], millis, zone, company_tz)
+    except (OverflowError, ValueError):
+        # Only reachable at the very end of year 9999, where an offset or the company zone
+        # moves the time past the largest date Python can hold.
+        return TimeProblem(f"'{t}' is too far in the future to store.")
+
+
+def _to_utc(
+    t: str, naive: datetime, offset: str | None, millis: int, zone: ZoneInfo, company_tz: str
+) -> ParsedTime | TimeProblem:
     ambiguous = False
-    if m[8]:
-        fixed = _offset(m[8])
+    if offset:
+        fixed = _offset(offset)
         if fixed is None:
             return TimeProblem(f"'{t}' has an offset outside -14:00 to +14:00.")
         aware = naive.replace(tzinfo=fixed)
@@ -94,4 +105,9 @@ def parse_time(text: str, company_tz: str) -> ParsedTime | TimeProblem:
             ambiguous = True  # happens twice; the first time is used
         aware = first
     seconds = (aware.astimezone(UTC) - _EPOCH) // timedelta(seconds=1)
+    if seconds < 0:
+        return TimeProblem(
+            f"'{t}' is before 1970-01-01 00:00 UTC, which VIZHI cannot store"
+            + ("." if offset else f" (it is read as {company_tz} time).")
+        )
     return ParsedTime(seconds * 1000 + millis, ambiguous)
