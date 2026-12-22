@@ -360,3 +360,29 @@ def test_a1_an_impossible_time_in_a_file_rejects_one_row(client: TestClient) -> 
     )
     assert r.status_code == 200, r.text
     assert (r.json()["rows_ok"], r.json()["rows_bad"]) == (1, 2)
+
+
+def test_the_import_list_holds_files_only_and_counts_live_logins_apart(client: TestClient) -> None:
+    def live(user: str, minute: int) -> dict[str, object]:
+        return {
+            "user": user,
+            "time": f"2026-01-02 11:{minute:02d}",
+            "city": "Chennai",
+            "success": True,
+        }
+
+    first = post_csv(client, HEAD + ROW).json()
+    for i in range(3):  # three live requests, four records
+        items = [live("ana", 2 * i)] + ([live("bo", 2 * i + 1)] if i == 0 else [])
+        r = client.post("/api/events", content=json.dumps(items), headers=JSON)
+        assert r.status_code == 201, r.text
+    second = post_csv(
+        client, HEAD + "lee,2026-01-03 10:00,Chennai,true\n", file_name="b.csv"
+    ).json()
+    listing = client.get("/api/imports").json()
+    assert [i["id"] for i in listing["items"]] == [second["id"], first["id"]]
+    assert {i["kind"] for i in listing["items"]} == {"file"}
+    assert listing["total"] == 2
+    assert listing["live"] == {"requests": 3, "records": 4}
+    page = client.get("/api/imports", params={"limit": 1, "offset": 1}).json()
+    assert [i["id"] for i in page["items"]] == [first["id"]] and page["total"] == 2

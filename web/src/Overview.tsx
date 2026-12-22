@@ -105,7 +105,7 @@ export function Overview({ refresh }: { refresh: number }) {
               <button
                 type="button"
                 onClick={() => setEnd(windowTo - 30 * DAY)}
-                disabled={!o.dots.has_earlier}
+                disabled={o.dots.earlier_end === null}
               >
                 Earlier 30 days
               </button>

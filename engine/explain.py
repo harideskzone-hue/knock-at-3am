@@ -88,3 +88,33 @@ def plain_limits(rule: Rule, p: Mapping[str, int | float | str | bool]) -> str:
         f"A successful login from {_clock(int(p['from_ms_of_day']))} to "
         f"{_clock(int(p['to_ms_of_day']))} company time"
     )
+
+
+GUESS_REASON_START = "A login from the same city succeeded after the failures"
+FAST_REASON_START = "Would need "
+
+
+def why_lines(
+    *,
+    reasons: Sequence[str],
+    guessed: bool,
+    too_fast: bool,
+    repeats: int,
+    user_name: str,
+) -> list[str]:
+    """Why the alert has its level and place, without repeating the ranking fact: the facts
+    the fact already gives (the success, the speed, the repeat count) become what they mean."""
+    out: list[str] = []
+    if guessed:
+        out.append("The password may have been guessed")
+    if too_fast:
+        out.append("No one could make both successful logins in person")
+    repeat_reason = f"{repeats} alerts like this for {user_name}"
+    out += [
+        r
+        for r in reasons
+        if not r.startswith((GUESS_REASON_START, FAST_REASON_START)) and r != repeat_reason
+    ]
+    if repeats > 1:
+        out.append("Alerts with fewer repeats come first within the same level")
+    return out

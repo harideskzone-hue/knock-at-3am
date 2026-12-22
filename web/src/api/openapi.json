@@ -90,6 +90,13 @@
             "title": "Level",
             "type": "string"
           },
+          "limits_text": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Limits Text",
+            "type": "array"
+          },
           "notes": {
             "items": {
               "$ref": "#/components/schemas/AlertNoteOut"
@@ -194,6 +201,13 @@
           "user_name": {
             "title": "User Name",
             "type": "string"
+          },
+          "why": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Why",
+            "type": "array"
           }
         },
         "required": [
@@ -222,6 +236,8 @@
           "notes",
           "original_reasons",
           "statements",
+          "why",
+          "limits_text",
           "order_version",
           "order_note",
           "company_time_zone"
@@ -439,6 +455,50 @@
         "title": "AlertList",
         "type": "object"
       },
+      "AlertMark": {
+        "description": "An alert a dot belongs to, for the chart's tooltip and for clicks on overlapping dots.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "level": {
+            "enum": [
+              "High",
+              "Medium",
+              "Low"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "rule": {
+            "enum": [
+              "NIGHT",
+              "BURST",
+              "TWO_CITY"
+            ],
+            "title": "Rule",
+            "type": "string"
+          },
+          "user_name": {
+            "title": "User Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "position",
+          "level",
+          "rule",
+          "user_name"
+        ],
+        "title": "AlertMark",
+        "type": "object"
+      },
       "AlertNoteOut": {
         "properties": {
           "alert_id": {
@@ -651,6 +711,10 @@
             "title": "Day",
             "type": "string"
           },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
           "kind": {
             "enum": [
               "success",
@@ -687,6 +751,7 @@
           }
         },
         "required": [
+          "id",
           "ts",
           "day",
           "minute",
@@ -700,6 +765,21 @@
       },
       "Dots": {
         "properties": {
+          "after": {
+            "title": "After",
+            "type": "integer"
+          },
+          "alerts": {
+            "items": {
+              "$ref": "#/components/schemas/AlertMark"
+            },
+            "title": "Alerts",
+            "type": "array"
+          },
+          "before": {
+            "title": "Before",
+            "type": "integer"
+          },
           "combined": {
             "title": "Combined",
             "type": "boolean"
@@ -715,9 +795,23 @@
             ],
             "title": "Combined Note"
           },
-          "has_earlier": {
-            "title": "Has Earlier",
-            "type": "boolean"
+          "days": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "earlier_end": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earlier End"
           },
           "items": {
             "items": {
@@ -725,6 +819,17 @@
             },
             "title": "Items",
             "type": "array"
+          },
+          "later_end": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Later End"
           },
           "window_from": {
             "title": "Window From",
@@ -736,12 +841,17 @@
           }
         },
         "required": [
+          "days",
           "window_from",
           "window_to",
-          "has_earlier",
+          "before",
+          "after",
+          "earlier_end",
+          "later_end",
           "combined",
           "combined_note",
-          "items"
+          "items",
+          "alerts"
         ],
         "title": "Dots",
         "type": "object"
@@ -1004,6 +1114,9 @@
             "title": "Items",
             "type": "array"
           },
+          "live": {
+            "$ref": "#/components/schemas/LiveSummary"
+          },
           "total": {
             "title": "Total",
             "type": "integer"
@@ -1011,7 +1124,8 @@
         },
         "required": [
           "total",
-          "items"
+          "items",
+          "live"
         ],
         "title": "ImportList",
         "type": "object"
@@ -1235,6 +1349,24 @@
         "title": "LiveResult",
         "type": "object"
       },
+      "LiveSummary": {
+        "properties": {
+          "records": {
+            "title": "Records",
+            "type": "integer"
+          },
+          "requests": {
+            "title": "Requests",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "requests",
+          "records"
+        ],
+        "title": "LiveSummary",
+        "type": "object"
+      },
       "Overview": {
         "properties": {
           "alerts": {
@@ -1255,6 +1387,17 @@
           "dots": {
             "$ref": "#/components/schemas/Dots"
           },
+          "first_day": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Day"
+          },
           "first_ts": {
             "anyOf": [
               {
@@ -1265,6 +1408,17 @@
               }
             ],
             "title": "First Ts"
+          },
+          "last_day": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Day"
           },
           "last_ts": {
             "anyOf": [
@@ -1318,6 +1472,8 @@
           "clock_problems",
           "first_ts",
           "last_ts",
+          "first_day",
+          "last_day",
           "alerts",
           "newest_id",
           "worst",
@@ -1584,6 +1740,10 @@
             "title": "Created At",
             "type": "integer"
           },
+          "created_local": {
+            "title": "Created Local",
+            "type": "string"
+          },
           "fired_ts": {
             "title": "Fired Ts",
             "type": "integer"
@@ -1639,6 +1799,7 @@
           "trigger_event_id",
           "fired_ts",
           "created_at",
+          "created_local",
           "params",
           "rule_version",
           "records"
@@ -2474,11 +2635,13 @@
         "operationId": "overview_api_overview_get",
         "parameters": [
           {
+            "description": "company calendar days shown",
             "in": "query",
             "name": "days",
             "required": false,
             "schema": {
               "default": 30,
+              "description": "company calendar days shown",
               "maximum": 3660,
               "minimum": 1,
               "title": "Days",
@@ -2486,7 +2649,7 @@
             }
           },
           {
-            "description": "UTC ms; the window ends here",
+            "description": "UTC ms; the window ends with the company day holding it",
             "in": "query",
             "name": "end",
             "required": false,
@@ -2500,7 +2663,7 @@
                   "type": "null"
                 }
               ],
-              "description": "UTC ms; the window ends here",
+              "description": "UTC ms; the window ends with the company day holding it",
               "title": "End"
             }
           }

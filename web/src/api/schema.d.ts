@@ -257,6 +257,8 @@ export interface components {
              * @enum {string}
              */
             level: "High" | "Medium" | "Low";
+            /** Limits Text */
+            limits_text: string[];
             /** Notes */
             notes: components["schemas"]["AlertNoteOut"][];
             /** Order Note */
@@ -294,6 +296,8 @@ export interface components {
             user_key: string;
             /** User Name */
             user_name: string;
+            /** Why */
+            why: string[];
         };
         /** AlertItem */
         AlertItem: {
@@ -370,6 +374,28 @@ export interface components {
             sort: "worst" | "newest";
             /** Total */
             total: number;
+        };
+        /**
+         * AlertMark
+         * @description An alert a dot belongs to, for the chart's tooltip and for clicks on overlapping dots.
+         */
+        AlertMark: {
+            /** Id */
+            id: number;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "High" | "Medium" | "Low";
+            /** Position */
+            position: number;
+            /**
+             * Rule
+             * @enum {string}
+             */
+            rule: "NIGHT" | "BURST" | "TWO_CITY";
+            /** User Name */
+            user_name: string;
         };
         /** AlertNoteOut */
         AlertNoteOut: {
@@ -456,6 +482,8 @@ export interface components {
             count: number;
             /** Day */
             day: string;
+            /** Id */
+            id: number;
             /**
              * Kind
              * @enum {string}
@@ -470,14 +498,24 @@ export interface components {
         };
         /** Dots */
         Dots: {
+            /** After */
+            after: number;
+            /** Alerts */
+            alerts: components["schemas"]["AlertMark"][];
+            /** Before */
+            before: number;
             /** Combined */
             combined: boolean;
             /** Combined Note */
             combined_note: string | null;
-            /** Has Earlier */
-            has_earlier: boolean;
+            /** Days */
+            days: string[];
+            /** Earlier End */
+            earlier_end: number | null;
             /** Items */
             items: components["schemas"]["Dot"][];
+            /** Later End */
+            later_end: number | null;
             /** Window From */
             window_from: number;
             /** Window To */
@@ -560,6 +598,7 @@ export interface components {
         ImportList: {
             /** Items */
             items: components["schemas"]["ImportSummary"][];
+            live: components["schemas"]["LiveSummary"];
             /** Total */
             total: number;
         };
@@ -642,6 +681,13 @@ export interface components {
             /** Events */
             events: components["schemas"]["LiveEventRef"][];
         };
+        /** LiveSummary */
+        LiveSummary: {
+            /** Records */
+            records: number;
+            /** Requests */
+            requests: number;
+        };
         /** Overview */
         Overview: {
             alerts: components["schemas"]["AlertCounts"];
@@ -652,8 +698,12 @@ export interface components {
             /** Distance Not Checked */
             distance_not_checked: number;
             dots: components["schemas"]["Dots"];
+            /** First Day */
+            first_day: string | null;
             /** First Ts */
             first_ts: number | null;
+            /** Last Day */
+            last_day: string | null;
             /** Last Ts */
             last_ts: number | null;
             /** Newest Id */
@@ -758,6 +808,8 @@ export interface components {
             alert_key: string;
             /** Created At */
             created_at: number;
+            /** Created Local */
+            created_local: string;
             /** Fired Ts */
             fired_ts: number;
             /** Id */
@@ -1267,8 +1319,9 @@ export interface operations {
     overview_api_overview_get: {
         parameters: {
             query?: {
+                /** @description company calendar days shown */
                 days?: number;
-                /** @description UTC ms; the window ends here */
+                /** @description UTC ms; the window ends with the company day holding it */
                 end?: number | null;
             };
             header?: never;

@@ -325,8 +325,12 @@ def test_detail_has_the_evidence(client: TestClient) -> None:
     assert d["records"][0]["raw_text"] == f'"ravi",{iso(T0)},"Chennai",false'
     assert d["records"][0]["file_name"] == "e.csv"
     assert d["guessed_by"][0]["raw_text"] == f"ravi,{iso(T0 + 6 * MIN)},Chennai,true"
-    kinds = {s["kind"] for s in d["statements"]}
-    assert kinds == {"observed", "calculated"}
+    assert {s["kind"] for s in d["statements"]} == {"observed"}
+    assert d["fact"] == (
+        "5 failed logins in 4 minutes from Chennai, then a successful login from Chennai "
+        "2 minutes later"
+    )
+    assert d["limits_text"] == ["At least 5 failed logins within 10 minutes"]
     assert d["alerts"][0]["params"]["window_ms"] == 600_000
     assert d["original_reasons"] == ["5 failed logins in 4 minutes from Chennai"]
     assert d["order_version"] == "order-1"
@@ -346,3 +350,157 @@ def test_dots_use_company_day_and_minute_across_midnight(client: TestClient) -> 
         ("2026-01-02", 23 * 60 + 59),
         ("2026-01-03", 1),
     ]
+
+
+# ---- Phase 3.1: company dates and a window of 30 company calendar days ---------------------------
+IST = "Asia/Kolkata"
+
+
+def _local_day(ms: int) -> str:
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    return datetime.fromtimestamp(ms / 1000, ZoneInfo(IST)).strftime("%Y-%m-%d")
+
+
+def _midnight(day: str) -> int:
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    return int(datetime.fromisoformat(day).replace(tzinfo=ZoneInfo(IST)).timestamp() * 1000)
+
+
+def _all_records(c: TestClient) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    while True:
+        page = c.get("/api/records", params={"limit": 500, "offset": len(out)}).json()
+        out += page["items"]
+        if len(out) >= page["total"]:
+            return out
+
+
+def test_sample_dates_and_window_are_company_days(sample: TestClient) -> None:
+    o = sample.get("/api/overview").json()
+    assert (o["first_day"], o["last_day"]) == ("2026-11-23", "2026-12-23")
+    d = o["dots"]
+    assert len(d["days"]) == 30 and (d["days"][0], d["days"][-1]) == ("2026-11-24", "2026-12-23")
+    assert d["window_from"] == _midnight("2026-11-24")
+    assert d["window_to"] == _midnight("2026-12-24") - 1
+    recs = _all_records(sample)
+    assert d["before"] == sum(r["ts_utc"] < d["window_from"] for r in recs) > 0
+    assert d["after"] == 0 and d["later_end"] is None
+    assert len(d["items"]) == len(recs) - d["before"]
+    assert {x["day"] for x in d["items"]} <= set(d["days"])
+    assert d["earlier_end"] == d["window_from"] - 1
+
+
+def test_earlier_window_ends_the_day_before_and_counts_both_sides(sample: TestClient) -> None:
+    first = sample.get("/api/overview").json()["dots"]
+    d = sample.get("/api/overview", params={"end": first["earlier_end"]}).json()["dots"]
+    assert (d["days"][0], d["days"][-1]) == ("2026-10-25", "2026-11-23")
+    recs = _all_records(sample)
+    assert d["after"] == sum(r["ts_utc"] > d["window_to"] for r in recs) > 0
+    assert d["before"] == 0 and d["earlier_end"] is None
+    later = sample.get("/api/overview", params={"end": d["later_end"]}).json()["dots"]
+    assert later["days"] == first["days"]
+
+
+def test_a_record_whose_utc_day_and_company_day_differ(client: TestClient) -> None:
+    ms = 1_767_384_000_000  # 2026-01-02 20:00 UTC = 2026-01-03 01:30 company time
+    post(client, live("ravi", ms, "Chennai", True))
+    o = client.get("/api/overview").json()
+    assert (o["first_day"], o["last_day"]) == ("2026-01-03", "2026-01-03")
+    assert o["dots"]["days"][-1] == "2026-01-03"
+    assert [(x["day"], x["minute"]) for x in o["dots"]["items"]] == [("2026-01-03", 90)]
+    detail = client.get(f"/api/alerts/{o['worst'][0]['id']}").json()  # the night alert
+    assert detail["alerts"][0]["created_local"].startswith(
+        _local_day(detail["alerts"][0]["created_at"])
+    )
+
+
+def test_dots_carry_their_record_id_and_their_alerts(sample: TestClient) -> None:
+    d = sample.get("/api/overview").json()["dots"]
+    ids = [x["id"] for x in d["items"]]
+    assert len(set(ids)) == len(ids)
+    marks = {m["id"]: m for m in d["alerts"]}
+    first = sample.get("/api/alerts", params={"limit": 5}).json()["items"]
+    for a in first:
+        assert marks[a["id"]]["position"] == a["position"]
+        assert marks[a["id"]]["user_name"] == a["user_name"]
+        assert marks[a["id"]]["level"] == a["level"]
+    assert {x["alert_id"] for x in d["items"] if x["alert_id"] is not None} == set(marks)
+
+
+def test_more_than_6000_logins_are_combined_and_the_note_says_so(client: TestClient) -> None:
+    rows = "".join(
+        f"user{i % 300},{iso(T0 + (i % 20) * 86_400_000 + (i // 20) * MIN)},Chennai,true\n"
+        for i in range(6_100)
+    )  # office hours across 20 days, no alert
+    burst = "".join(f"ravi,{iso(T0 + i * MIN)},Chennai,false\n" for i in range(5))
+    r = client.post(
+        "/api/imports",
+        params={"file_name": "many.csv"},
+        content="user,time,city,success\n" + rows + burst,
+        headers=CSV,
+    )
+    assert r.status_code == 200, r.text
+    d = client.get("/api/overview").json()["dots"]
+    assert d["combined"] is True
+    assert sum(x["count"] for x in d["items"]) == 6_105
+    assert d["combined_note"] == (
+        f"6,105 logins are drawn as {len(d['items']):,} dots: logins of the same kind in the "
+        "same 15 minutes of a day are combined into one dot."
+    )
+    burst_dots = [x for x in d["items"] if x["kind"] == "alert_failure"]
+    assert sum(x["count"] for x in burst_dots) == 5 and len(d["alerts"]) == 1
+
+
+# ---- Phase 3.1: the detail page says each fact once, in plain words ------------------------------
+def _detail(c: TestClient, pos: int) -> dict[str, Any]:
+    a = c.get("/api/alerts", params={"limit": 1, "offset": pos - 1}).json()["items"][0]
+    detail: dict[str, Any] = c.get(f"/api/alerts/{a['id']}").json()
+    return detail
+
+
+def _texts(d: dict[str, Any]) -> list[str]:
+    return [d["fact"], *d["why"], *(s["text"] for s in d["statements"]), *d["limits_text"]]
+
+
+@pytest.mark.parametrize("pos", [1, 2, 6, 40, 248])
+def test_detail_words_have_no_bracketed_plurals(sample: TestClient, pos: int) -> None:
+    for t in _texts(_detail(sample, pos)):
+        assert "(s)" not in t, t
+    texts = _texts(_detail(sample, pos))
+    assert len(texts) == len(set(texts))
+
+
+def test_detail_of_the_aishwarya_burst(sample: TestClient) -> None:
+    d = _detail(sample, 2)
+    assert d["user_key"] == "aishwarya" and d["rule"] == "BURST"
+    assert d["limits_text"] == ["At least 5 failed logins within 10 minutes"]
+    assert d["why"][0] == "The password may have been guessed"
+    rest = " ".join([*d["why"], *(s["text"] for s in d["statements"])])
+    assert "30 seconds" not in rest and "12 failed logins" not in rest
+    assert all("A login from the same city succeeded" not in w for w in d["why"])
+    obs = [s["text"] for s in d["statements"]]
+    assert obs[0].startswith("First record 2026-12-10 ") and "company time" in obs[0]
+    assert obs[1].startswith("Successful login from Istanbul at 2026-12-10 01:20:")
+
+
+def test_detail_of_too_fast_and_repeats(sample: TestClient) -> None:
+    d = _detail(sample, 1)
+    assert d["limits_text"] == ["At least 200 km apart, within 60 minutes"]
+    assert d["why"][0] == "No one could make both successful logins in person"
+    assert not any("km/h" in w or "km apart" in w for w in d["why"])
+    assert not any("km" in s["text"] for s in d["statements"])
+    v = _detail(sample, 6)
+    assert v["user_key"] == "vignesh"
+    assert not any("alerts like this" in w for w in v["why"])
+    assert v["why"][-1] == "Alerts with fewer repeats come first within the same level"
+
+
+def test_medium_and_low_keep_their_order_reasons(sample: TestClient) -> None:
+    low = _detail(sample, 248)
+    assert low["level"] == "Low"
+    assert "A successful night login, not part of any other alert" in low["why"]
+    assert low["limits_text"] == ["A successful login from 01:00 to 04:00 company time"]

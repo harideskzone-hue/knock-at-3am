@@ -146,3 +146,38 @@ def test_plain_limits_say_the_rules_in_words() -> None:
 )
 def test_plural(n: int, word: str, text: str) -> None:
     assert plural(n, word) == text
+
+
+GUESS_REASON = (
+    "A login from the same city succeeded after the failures (Istanbul, 10 Dec 01:20 company "
+    "time): the password may have been guessed"
+)
+
+
+def test_why_lines_replace_what_the_fact_already_says() -> None:
+    from engine.explain import why_lines
+
+    assert why_lines(
+        reasons=(GUESS_REASON, "Also part of a NIGHT alert"),
+        guessed=True,
+        too_fast=False,
+        repeats=1,
+        user_name="aishwarya",
+    ) == ["The password may have been guessed", "Also part of a NIGHT alert"]
+    assert why_lines(
+        reasons=(
+            "Would need 37,382 km/h to make both successful logins in person",
+            "7 alerts like this for vignesh",
+        ),
+        guessed=False,
+        too_fast=True,
+        repeats=7,
+        user_name="vignesh",
+    ) == [
+        "No one could make both successful logins in person",
+        "Alerts with fewer repeats come first within the same level",
+    ]
+    plain = "No successful login from the same city followed the failures"
+    assert why_lines(reasons=(plain,), guessed=False, too_fast=False, repeats=1, user_name="x") == [
+        plain
+    ]

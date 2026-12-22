@@ -64,9 +64,15 @@ class ImportSummary(BaseModel):
     imported_at: int
 
 
+class LiveSummary(BaseModel):
+    requests: int  # live requests that stored at least one record
+    records: int  # records they stored
+
+
 class ImportList(BaseModel):
-    total: int
-    items: list[ImportSummary]
+    total: int  # imported files only
+    items: list[ImportSummary]  # imported files only, newest first
+    live: LiveSummary  # logins sent through POST /api/events, counted apart
 
 
 class RejectedItem(BaseModel):
@@ -325,13 +331,20 @@ def build_router(
     ) -> ImportList:
         conn = _open(db_path)
         try:
-            total = conn.execute("SELECT count(*) FROM import_batch").fetchone()[0]
+            total = conn.execute(
+                "SELECT count(*) FROM import_batch WHERE sha256 NOT LIKE 'live:%'"
+            ).fetchone()[0]
             rows = conn.execute(
                 "SELECT b.*, (SELECT count(*) FROM event e WHERE e.batch_id = b.id"
                 " AND e.place_id IS NULL) AS unknown_city"
-                " FROM import_batch b ORDER BY b.id DESC LIMIT ? OFFSET ?",
+                " FROM import_batch b WHERE b.sha256 NOT LIKE 'live:%'"
+                " ORDER BY b.id DESC LIMIT ? OFFSET ?",
                 (limit, offset),
             ).fetchall()
+            live_requests, live_records = conn.execute(
+                "SELECT count(*), coalesce(sum(rows_ok), 0) FROM import_batch"
+                " WHERE sha256 LIKE 'live:%'"
+            ).fetchone()
         finally:
             conn.close()
         return ImportList(
@@ -350,6 +363,7 @@ def build_router(
                 )
                 for r in rows
             ],
+            live=LiveSummary(requests=live_requests, records=live_records),
         )
 
     def _require_batch(conn: sqlite3.Connection, batch_id: int) -> None:

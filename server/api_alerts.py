@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from collections import Counter
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Literal
 from zoneinfo import ZoneInfo
@@ -18,8 +18,8 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
 from engine.alert_order import ORDER_NOTE, ORDER_VERSION
-from engine.explain import plural
-from engine.rules import PlacePoint, km
+from engine.alerts import Rule
+from engine.explain import plain_limits, plural, why_lines
 from server.alerts_store import FUTURE_MS, distance_not_checked, load_places
 from server.alerts_view import Entry, SnapshotCache, ordered_snapshot
 from server.api_ingest import ErrorBody, EventOut, event_out
@@ -30,7 +30,6 @@ RuleName = Literal["NIGHT", "BURST", "TWO_CITY"]
 LevelName = Literal["High", "Medium", "Low"]
 RULES: tuple[RuleName, ...] = ("BURST", "TWO_CITY", "NIGHT")
 LEVEL_NAMES: tuple[LevelName, ...] = ("High", "Medium", "Low")
-DAY_MS = 86_400_000
 MAX_DOTS = 6000  # above this many logins in the window, dots are combined (and the page says so)
 
 
@@ -90,6 +89,7 @@ class StoredAlert(BaseModel):
     trigger_event_id: int
     fired_ts: int
     created_at: int
+    created_local: str  # company time
     params: dict[str, int | float | str | bool]
     rule_version: str
     records: list[AlertRecordRef]
@@ -119,13 +119,16 @@ class AlertDetail(AlertItem):
     alerts: list[StoredAlert]
     notes: list[AlertNoteOut]
     original_reasons: list[str]
-    statements: list[Statement]
+    statements: list[Statement]  # observed facts, each said once
+    why: list[str]  # calculated: why the level and place, without repeating the fact
+    limits_text: list[str]  # the rule's limits in plain words (once per distinct set)
     order_version: str
     order_note: str
     company_time_zone: str
 
 
 class Dot(BaseModel):
+    id: int  # the record's id (the first record's when dots are combined): spreads it sideways
     ts: int
     day: str  # company-local date
     minute: int  # company-local minute of the day
@@ -135,13 +138,28 @@ class Dot(BaseModel):
     level: LevelName | None
 
 
+class AlertMark(BaseModel):
+    """An alert a dot belongs to, for the chart's tooltip and for clicks on overlapping dots."""
+
+    id: int
+    position: int
+    level: LevelName
+    rule: RuleName
+    user_name: str
+
+
 class Dots(BaseModel):
-    window_from: int
-    window_to: int
-    has_earlier: bool
+    days: list[str]  # the company calendar days shown, oldest first
+    window_from: int  # UTC ms: company midnight starting the first day
+    window_to: int  # UTC ms: the last millisecond of the last day
+    before: int  # records earlier than the window
+    after: int  # records later than the window
+    earlier_end: int | None  # pass as `end` for the 30 days before (None: nothing earlier)
+    later_end: int | None  # pass as `end` for the 30 days after (None: nothing later)
     combined: bool
     combined_note: str | None
     items: list[Dot]
+    alerts: list[AlertMark]
 
 
 class WorstItem(BaseModel):
@@ -171,6 +189,8 @@ class Overview(BaseModel):
     clock_problems: int
     first_ts: int | None
     last_ts: int | None
+    first_day: str | None  # company date of the first record
+    last_day: str | None  # company date of the last record
     alerts: AlertCounts
     newest_id: int
     worst: list[WorstItem]
@@ -186,6 +206,15 @@ class RecordPage(BaseModel):
 
 def _local(ts: int, tz: str) -> str:
     return datetime.fromtimestamp(ts // 1000, ZoneInfo(tz)).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _day(ts: int, tz: str) -> date:
+    return datetime.fromtimestamp(ts // 1000, ZoneInfo(tz)).date()
+
+
+def _midnight(d: date, tz: str) -> int:
+    """UTC ms of the first moment of company day d."""
+    return int(datetime(d.year, d.month, d.day, tzinfo=ZoneInfo(tz)).timestamp() * 1000)
 
 
 def _item(e: Entry, tz: str) -> AlertItem:
@@ -346,14 +375,26 @@ def build_alert_router(db_path: Path, tz: str, cache: SnapshotCache | None = Non
                     (wanted,),
                 )
             }
-            places = load_places(conn)
             conn.execute("ROLLBACK")
         finally:
             conn.close()
         v = entry.view
         records = [_record(rows[i], tz) for i in v.record_ids]
         guessed = [_record(rows[i], tz) for i in entry.guessed_by]
-        statements = _statements(entry, records, guessed, places, tz, stored)
+        statements = _statements(records, guessed, tz)
+        p = entry.placed
+        why = why_lines(
+            reasons=p.reasons,
+            guessed=bool(entry.guessed_by),
+            too_fast=p.too_fast_kmh is not None,
+            repeats=p.repeats,
+            user_name=v.user_name,
+        )
+        limits = list(
+            dict.fromkeys(
+                plain_limits(Rule(a["rule"]), json.loads(a["params_json"])) for a in stored
+            )
+        )
         return AlertDetail(
             **_item(entry, tz).model_dump(),
             records=records,
@@ -366,6 +407,7 @@ def build_alert_router(db_path: Path, tz: str, cache: SnapshotCache | None = Non
                     trigger_event_id=a["trigger_event_id"],
                     fired_ts=a["fired_ts"],
                     created_at=a["created_at"],
+                    created_local=_local(a["created_at"], tz),
                     params=json.loads(a["params_json"]),
                     rule_version=a["rule_version"],
                     records=[
@@ -393,6 +435,8 @@ def build_alert_router(db_path: Path, tz: str, cache: SnapshotCache | None = Non
             ],
             original_reasons=list(v.original_reasons),
             statements=statements,
+            why=why,
+            limits_text=limits,
             order_version=ORDER_VERSION,
             order_note=ORDER_NOTE,
             company_time_zone=tz,
@@ -400,8 +444,10 @@ def build_alert_router(db_path: Path, tz: str, cache: SnapshotCache | None = Non
 
     @router.get("/overview", response_model=Overview)
     def overview(
-        days: int = Query(30, ge=1, le=3660),
-        end: int | None = Query(None, ge=0, description="UTC ms; the window ends here"),
+        days: int = Query(30, ge=1, le=3660, description="company calendar days shown"),
+        end: int | None = Query(
+            None, ge=0, description="UTC ms; the window ends with the company day holding it"
+        ),
     ) -> Overview:
         conn = _open()
         try:
@@ -421,16 +467,19 @@ def build_alert_router(db_path: Path, tz: str, cache: SnapshotCache | None = Non
                 "SELECT count(*) FROM event WHERE ts_utc > received_at + ?", (FUTURE_MS,)
             ).fetchone()[0]
             place_names = {i: pp.city for i, pp in load_places(conn).items()}
-            to = end if end is not None else (last or 0)
-            frm = to - days * DAY_MS
+            last_day = _day(end if end is not None else (last or 0), tz)
+            first_day = last_day - timedelta(days=days - 1)
+            frm = _midnight(first_day, tz)
+            to = _midnight(last_day + timedelta(days=1), tz) - 1
             logins = conn.execute(
-                "SELECT id, ts_utc, success FROM event WHERE ts_utc > ? AND ts_utc <= ?"
+                "SELECT id, ts_utc, success FROM event WHERE ts_utc >= ? AND ts_utc <= ?"
                 " ORDER BY ts_utc, id",
                 (frm, to),
             ).fetchall()
-            earlier = conn.execute(
-                "SELECT 1 FROM event WHERE ts_utc <= ? LIMIT 1", (frm,)
-            ).fetchone()
+            before = conn.execute("SELECT count(*) FROM event WHERE ts_utc < ?", (frm,)).fetchone()[
+                0
+            ]
+            after = conn.execute("SELECT count(*) FROM event WHERE ts_utc > ?", (to,)).fetchone()[0]
             conn.execute("ROLLBACK")
         finally:
             conn.close()
@@ -453,6 +502,7 @@ def build_alert_router(db_path: Path, tz: str, cache: SnapshotCache | None = Non
             kind = ("alert_" if hit else "") + ("success" if ok else "failure")
             raw.append(
                 (
+                    rid,
                     ts,
                     day,
                     base + (ts // 60_000) % 15,
@@ -467,8 +517,19 @@ def build_alert_router(db_path: Path, tz: str, cache: SnapshotCache | None = Non
         if combined:
             raw, note = _combine(raw)
         dots = [
-            Dot(ts=t, day=dy, minute=m, kind=k, count=c, alert_id=a, level=lv)  # type: ignore[arg-type]
-            for t, dy, m, k, c, a, lv in raw
+            Dot(id=i, ts=t, day=dy, minute=m, kind=k, count=c, alert_id=a, level=lv)  # type: ignore[arg-type]
+            for i, t, dy, m, k, c, a, lv in raw
+        ]
+        by_id = {e.view.id: e for e in entries}
+        marks = [
+            AlertMark(
+                id=a,
+                position=by_id[a].placed.position,
+                level=by_id[a].placed.level,
+                rule=by_id[a].view.rule,  # type: ignore[arg-type]
+                user_name=by_id[a].view.user_name,
+            )
+            for a in sorted({d.alert_id for d in dots if d.alert_id is not None})
         ]
         levels = Counter(e.placed.level for e in entries)
         rules = Counter(e.view.rule for e in entries)
@@ -481,6 +542,8 @@ def build_alert_router(db_path: Path, tz: str, cache: SnapshotCache | None = Non
             clock_problems=clock,
             first_ts=first,
             last_ts=last,
+            first_day=None if first is None else _day(first, tz).isoformat(),
+            last_day=None if last is None else _day(last, tz).isoformat(),
             alerts=AlertCounts(
                 total=len(entries),
                 by_level={lv: levels.get(lv, 0) for lv in LEVEL_NAMES},
@@ -502,12 +565,19 @@ def build_alert_router(db_path: Path, tz: str, cache: SnapshotCache | None = Non
                 for e in entries[:5]
             ],
             dots=Dots(
+                days=[(first_day + timedelta(days=i)).isoformat() for i in range(days)],
                 window_from=frm,
                 window_to=to,
-                has_earlier=earlier is not None,
+                before=before,
+                after=after,
+                earlier_end=frm - 1 if before else None,
+                later_end=(
+                    _midnight(last_day + timedelta(days=days + 1), tz) - 1 if after else None
+                ),
                 combined=combined,
                 combined_note=note,
                 items=dots,
+                alerts=marks,
             ),
             order_note=ORDER_NOTE,
             company_time_zone=tz,
@@ -538,7 +608,7 @@ def build_alert_router(db_path: Path, tz: str, cache: SnapshotCache | None = Non
     return router
 
 
-_RawDot = tuple[int, str, int, str, int, int | None, str | None]
+_RawDot = tuple[int, int, str, int, str, int, int | None, str | None]
 _RANK = {"High": 0, "Medium": 1, "Low": 2}
 
 
@@ -546,15 +616,15 @@ def _combine(dots: list[_RawDot]) -> tuple[list[_RawDot], str]:
     """Many logins: one dot per (day, 15 minutes, kind), with a count. The alert link is the
     best-placed level among the combined records."""
     bins: dict[tuple[str, int, str], list[object]] = {}
-    for ts, day, minute, kind, _n, alert_id, level in dots:
+    for rid, ts, day, minute, kind, _n, alert_id, level in dots:
         k = (day, minute // 15 * 15, kind)
         b = bins.get(k)
         if b is None:
-            bins[k] = [ts, day, k[1], kind, 1, alert_id, level]
+            bins[k] = [rid, ts, day, k[1], kind, 1, alert_id, level]
             continue
-        b[4] = int(b[4]) + 1  # type: ignore[call-overload]
-        if level is not None and (b[6] is None or _RANK[level] < _RANK[str(b[6])]):
-            b[5], b[6] = alert_id, level
+        b[5] = int(b[5]) + 1  # type: ignore[call-overload]
+        if level is not None and (b[7] is None or _RANK[level] < _RANK[str(b[7])]):
+            b[6], b[7] = alert_id, level
     out: list[_RawDot] = [tuple(b) for b in bins.values()]  # type: ignore[misc]
     return out, (
         f"{len(dots):,} logins are drawn as {len(out):,} dots: logins of the same kind in the "
@@ -562,52 +632,22 @@ def _combine(dots: list[_RawDot]) -> tuple[list[_RawDot], str]:
     )
 
 
-def _statements(
-    entry: Entry,
-    records: list[RecordOut],
-    guessed: list[RecordOut],
-    places: dict[int, PlacePoint],
-    tz: str,
-    stored: list[sqlite3.Row],
-) -> list[Statement]:
-    """What was read from the records (observed) and what VIZHI worked out (calculated)."""
-    v, p = entry.view, entry.placed
-    ok = sum(r.success for r in records)
-    out = [
+def _statements(records: list[RecordOut], guessed: list[RecordOut], tz: str) -> list[Statement]:
+    """What was read from the records, said once. What VIZHI worked out is the fact, the why
+    lines and the limits; the counts and distances are in the fact and the records table."""
+    if len(records) == 1:
+        span = f"One record, at {records[0].local} company time ({tz})."
+    else:
+        span = (
+            f"First record {records[0].local}, last record {records[-1].local}, "
+            f"company time ({tz})."
+        )
+    out = [Statement(kind="observed", text=span)]
+    out += [
         Statement(
             kind="observed",
-            text=f"{len(records)} record(s) of {v.user_name}: {ok} successful and "
-            f"{len(records) - ok} failed login(s), from {records[0].local} to "
-            f"{records[-1].local} company time ({tz}).",
+            text=f"Successful login from {r.city or r.city_raw} at {r.local} company time.",
         )
+        for r in guessed
     ]
-    for r in guessed:
-        out.append(
-            Statement(
-                kind="observed",
-                text=f"A successful login by {r.user_name} from {r.city or r.city_raw} at "
-                f"{r.local} company time.",
-            )
-        )
-    out.append(Statement(kind="calculated", text=f"{v.rule}: {v.reason}."))
-    if v.rule == "TWO_CITY" and v.pair:
-        a, b = (places[i] for i in v.pair)
-        out.append(
-            Statement(
-                kind="calculated",
-                text=f"Great-circle distance {km(a, b):,.0f} km (radius 6,371.0 km).",
-            )
-        )
-    out.append(
-        Statement(
-            kind="calculated",
-            text=f"Level {p.level}, place {p.position} in the list (order-1): "
-            + "; ".join(p.reasons)
-            + ".",
-        )
-    )
-    params = json.loads(stored[0]["params_json"]) if stored else {}
-    if params:
-        limits = ", ".join(f"{k} = {params[k]}" for k in sorted(params))
-        out.append(Statement(kind="calculated", text=f"Rule limits: {limits}."))
     return out
