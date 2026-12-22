@@ -122,15 +122,18 @@ def _stored_alerts(conn: sqlite3.Connection, user: str, lo: int, hi: int) -> dic
     return out
 
 
-def _latest_before(conn: sqlite3.Connection, user: str, new_json: str) -> int | None:
+def _latest_before(conn: sqlite3.Connection, user: str, new: set[int]) -> int | None:
     """The latest time among this user's records stored before this transaction, leaving out
-    records with a clock problem (a future time must not make every later record late)."""
-    row = conn.execute(
-        "SELECT ts_utc FROM event WHERE user_key = ? AND ts_utc <= received_at + ?"
-        " AND id NOT IN (SELECT value FROM json_each(?)) ORDER BY ts_utc DESC LIMIT 1",
-        (user, FUTURE_MS, new_json),
-    ).fetchone()
-    return None if row is None else int(row[0])
+    records with a clock problem (a future time must not make every later record late).
+    Walks the (user_key, ts_utc) index from the latest down and stops at the first old record."""
+    for rid, ts in conn.execute(
+        "SELECT id, ts_utc FROM event WHERE user_key = ? AND ts_utc <= received_at + ?"
+        " ORDER BY ts_utc DESC",
+        (user, FUTURE_MS),
+    ):
+        if rid not in new:
+            return int(ts)
+    return None
 
 
 def _merged_pairs(conn: sqlite3.Connection, ids: Iterable[int]) -> set[frozenset[int]]:
@@ -172,22 +175,15 @@ def _note(
 def _apply_user(
     conn: sqlite3.Connection,
     user: str,
+    times: list[int],
     new: set[int],
-    new_json: str,
     places: dict[int, PlacePoint],
     tz: str,
     now: int,
     out: RulesOutcome,
 ) -> None:
-    times = sorted(
-        r[0]
-        for r in conn.execute(
-            "SELECT ts_utc FROM event WHERE user_key = ?"
-            " AND id IN (SELECT value FROM json_each(?))",
-            (user, new_json),
-        )
-    )
-    latest_before = _latest_before(conn, user, new_json)
+    """`times`: the times of this user's new records, sorted."""
+    latest_before = _latest_before(conn, user, new)
     reach: list[tuple[int, int]] = []
     for t in times:
         if not reach or t > reach[-1][1]:
@@ -388,18 +384,16 @@ def apply_rules(
     if not new_event_ids:
         return out
     ids_json = json.dumps(sorted(set(new_event_ids)))
-    users = [
-        r[0]
-        for r in conn.execute(
-            "SELECT DISTINCT user_key FROM event WHERE id IN (SELECT value FROM json_each(?))"
-            " ORDER BY user_key",
-            (ids_json,),
-        )
-    ]
+    times: dict[str, list[int]] = defaultdict(list)
+    for user, ts in conn.execute(  # the one read of the new records' list
+        "SELECT user_key, ts_utc FROM event WHERE id IN (SELECT value FROM json_each(?))",
+        (ids_json,),
+    ):
+        times[user].append(ts)
     places = load_places(conn)
     new = set(new_event_ids)
-    for user in users:
-        _apply_user(conn, user, new, ids_json, places, tz, now, out)
+    for user in sorted(times):
+        _apply_user(conn, user, sorted(times[user]), new, places, tz, now, out)
     conn.executemany(
         "INSERT INTO rule_coverage(rule_version, from_event_id, to_event_id, covered_at)"
         " VALUES (?,?,?,?)",
