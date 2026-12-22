@@ -127,3 +127,9 @@ No new dependency. `engine/rules.py` uses `math`, `datetime`, `zoneinfo` (alread
 - **D51. No ranking.** `GET /api/alerts` returns `ranked: false` and the note "Alerts are not ranked yet: they are listed newest first."; no severity field exists.
 - **D52. Tools, not `make check`:** `tools/mutate_rules.py` (test 13, about 40 s), `tools/sample_report.py` (bundle item 6), and the 60-second live load in `tools/measure_import.py --live-seconds 60`. The boundary, agreement, storage, safety, API and browser tests are in `make check`; so is the 100,000-row import with rules.
 - **D53. Test pace for live load:** open loop, request i is sent at start + i/50 s by a pool of 32 threads; each record is a successful login at 02:30 company time so it raises a NIGHT alert; the time measured is request to response, and the response only arrives after the record and its alert committed.
+
+## Phase 3: first dashboard (23 Dec 2026)
+
+One new dependency:
+
+- **axe-core** (web devDependency, `^4.14.1`): the accessibility checker the brief names; it is read from `web/node_modules` and injected by the browser tests only, never shipped in the page or fetched from the network.

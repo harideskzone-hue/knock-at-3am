@@ -1,0 +1,7 @@
+(version 1)
+;; macOS sandbox profile for tests: every outbound connection is refused except loopback and
+;; local sockets. Used by tests/e2e/test_demo_offline.py to run `make demo` with no network.
+(allow default)
+(deny network-outbound)
+(allow network-outbound (remote ip "localhost:*"))
+(allow network-outbound (remote unix-socket))

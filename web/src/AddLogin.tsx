@@ -170,7 +170,7 @@ function Newest({ version, user }: { version: number; user: string }) {
     };
   }, [version, user]);
   return (
-    <section className="newest" aria-labelledby="newest-heading">
+    <section className="newest" aria-labelledby="newest-heading" data-testid="newest-panel">
       <h2 id="newest-heading">
         Alerts for {user || "this user"}, newest first (updates by itself)
       </h2>

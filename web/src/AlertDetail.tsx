@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { call, type AlertDetail as Detail, type Result } from "./api";
 import { LevelTag, Loading, Problem, RULE_WORDS } from "./common";
+import { canGoBack } from "./route";
 
 function Kind({ kind }: { kind: "observed" | "calculated" }) {
   return (
@@ -25,8 +26,18 @@ export function AlertDetail({ id, version }: { id: number; version: number }) {
 
   const back = (
     <p>
-      <a href="#/alerts" data-testid="back">
-        ← Back to the alert centre
+      {/* biome-ignore lint/a11y/useValidAnchor: a real link to the alert centre; it steps back in the page's history instead when the user came from another screen */}
+      <a
+        href="#/alerts"
+        data-testid="back"
+        onClick={(e) => {
+          if (canGoBack()) {
+            e.preventDefault();
+            window.history.back();
+          }
+        }}
+      >
+        ← Back
       </a>
     </p>
   );
@@ -169,7 +180,12 @@ function RecordTable({
             </td>
             <td data-label="Result">{r.success ? "Succeeded" : "Failed"}</td>
             <td data-label="Original line">
-              <code className="raw" data-testid="raw-line">
+              <code
+                className="raw"
+                data-testid="raw-line"
+                // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users can reach and copy the original line
+                tabIndex={0}
+              >
                 {r.raw_text}
               </code>
               <span className="muted">

@@ -19,10 +19,18 @@ export function parseRoute(hash: string): Route {
   return { name: "overview" };
 }
 
+let moves = 0; // in-app hash changes since the page loaded
+
+/** True when the browser's Back would return to another screen of this page. */
+export const canGoBack = () => moves > 0;
+
 export function useRoute(): Route {
   const [route, setRoute] = useState(() => parseRoute(window.location.hash));
   useEffect(() => {
-    const on = () => setRoute(parseRoute(window.location.hash));
+    const on = () => {
+      moves += 1;
+      setRoute(parseRoute(window.location.hash));
+    };
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
   }, []);
