@@ -2591,6 +2591,21 @@
         },
         "summary": "Records"
       }
+    },
+    "/api/stream": {
+      "get": {
+        "description": "Server-sent events: `hello` on connect, then `changed` after each commit. A hint\nonly: after any reconnect the page fetches again from the database.",
+        "operationId": "stream_api_stream_get",
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {}
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Stream"
+      }
     }
   }
 }

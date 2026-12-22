@@ -185,6 +185,8 @@ class Ingestor:
         self._clock = clock or (lambda: int(time.time() * 1000))
         self._before_commit = before_commit
         self._after_events = after_events
+        # Called after every COMMIT that stored something (the live stream's wake-up).
+        self.after_commit: Callable[[], object] | None = None
 
     # -- plumbing ---------------------------------------------------------------------------
     def _open(self) -> VizhiConnection:
@@ -220,6 +222,8 @@ class Ingestor:
         if self._before_commit is not None:
             self._before_commit()
         conn.execute("COMMIT")
+        if self.after_commit is not None:
+            self.after_commit()
 
     # -- CSV import -------------------------------------------------------------------------
     def import_csv(

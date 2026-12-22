@@ -56,7 +56,14 @@ def prepare_database(path: Path) -> Prepared:
 
 
 def uvicorn_config(db_path: Path) -> uvicorn.Config:
-    return uvicorn.Config(create_app(db_path), host=HOST, port=port(), log_level="info")
+    # Open change streams never end by themselves: on stop, wait at most 2 seconds for them.
+    return uvicorn.Config(
+        create_app(db_path),
+        host=HOST,
+        port=port(),
+        log_level="info",
+        timeout_graceful_shutdown=2,
+    )
 
 
 def run() -> None:
