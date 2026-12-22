@@ -431,26 +431,37 @@ def build_alert_router(db_path: Path, tz: str, cache: SnapshotCache | None = Non
             for rid in e.view.record_ids:
                 best.setdefault(rid, e)
         zone = ZoneInfo(tz)
-        dots: list[Dot] = []
+        raw: list[_RawDot] = []
+        # Local day and minute per 15-minute UTC block: every zone offset in use since 1970 is
+        # a multiple of 15 minutes, so a block never crosses a local day or quarter-hour.
+        day_of: dict[int, tuple[str, int]] = {}
         for rid, ts, ok in logins:
-            d = datetime.fromtimestamp(ts // 1000, zone)
+            block = ts // 900_000
+            if block not in day_of:
+                d = datetime.fromtimestamp(block * 900, zone)
+                day_of[block] = (d.strftime("%Y-%m-%d"), d.hour * 60 + d.minute)
+            day, base = day_of[block]
             hit = best.get(rid)
             kind = ("alert_" if hit else "") + ("success" if ok else "failure")
-            dots.append(
-                Dot(
-                    ts=ts,
-                    day=d.strftime("%Y-%m-%d"),
-                    minute=d.hour * 60 + d.minute,
-                    kind=kind,  # type: ignore[arg-type]
-                    count=1,
-                    alert_id=hit.view.id if hit else None,
-                    level=hit.placed.level if hit else None,
+            raw.append(
+                (
+                    ts,
+                    day,
+                    base + (ts // 60_000) % 15,
+                    kind,
+                    1,
+                    hit.view.id if hit else None,
+                    hit.placed.level if hit else None,
                 )
             )
-        combined = len(dots) > MAX_DOTS
+        combined = len(raw) > MAX_DOTS
         note = None
         if combined:
-            dots, note = _combine(dots)
+            raw, note = _combine(raw)
+        dots = [
+            Dot(ts=t, day=dy, minute=m, kind=k, count=c, alert_id=a, level=lv)  # type: ignore[arg-type]
+            for t, dy, m, k, c, a, lv in raw
+        ]
         levels = Counter(e.placed.level for e in entries)
         rules = Counter(e.view.rule for e in entries)
         return Overview(
@@ -517,27 +528,26 @@ def build_alert_router(db_path: Path, tz: str, cache: SnapshotCache | None = Non
     return router
 
 
-def _combine(dots: list[Dot]) -> tuple[list[Dot], str]:
+_RawDot = tuple[int, str, int, str, int, int | None, str | None]
+_RANK = {"High": 0, "Medium": 1, "Low": 2}
+
+
+def _combine(dots: list[_RawDot]) -> tuple[list[_RawDot], str]:
     """Many logins: one dot per (day, 15 minutes, kind), with a count. The alert link is the
-    best-placed alert among the combined records."""
-    rank = {"High": 0, "Medium": 1, "Low": 2}
-    bins: dict[tuple[str, int, str], Dot] = {}
-    for d in dots:
-        k = (d.day, d.minute // 15 * 15, d.kind)
+    best-placed level among the combined records."""
+    bins: dict[tuple[str, int, str], list[object]] = {}
+    for ts, day, minute, kind, _n, alert_id, level in dots:
+        k = (day, minute // 15 * 15, kind)
         b = bins.get(k)
         if b is None:
-            bins[k] = d.model_copy(update={"minute": k[1]})
+            bins[k] = [ts, day, k[1], kind, 1, alert_id, level]
             continue
-        better = d.level is not None and (b.level is None or rank[d.level] < rank[b.level])
-        bins[k] = b.model_copy(
-            update={
-                "count": b.count + 1,
-                "alert_id": d.alert_id if better else b.alert_id,
-                "level": d.level if better else b.level,
-            }
-        )
-    return list(bins.values()), (
-        f"{len(dots):,} logins are drawn as {len(bins):,} dots: logins of the same kind in the "
+        b[4] = int(b[4]) + 1  # type: ignore[call-overload]
+        if level is not None and (b[6] is None or _RANK[level] < _RANK[str(b[6])]):
+            b[5], b[6] = alert_id, level
+    out: list[_RawDot] = [tuple(b) for b in bins.values()]  # type: ignore[misc]
+    return out, (
+        f"{len(dots):,} logins are drawn as {len(out):,} dots: logins of the same kind in the "
         "same 15 minutes of a day are combined into one dot."
     )
 

@@ -258,3 +258,19 @@ def test_detail_has_the_evidence(client: TestClient) -> None:
     assert d["alerts"][0]["params"]["window_ms"] == 600_000
     assert d["original_reasons"] == ["5 failed logins in 4 minutes from Chennai"]
     assert d["order_version"] == "order-1"
+
+
+def test_dots_use_company_day_and_minute_across_midnight(client: TestClient) -> None:
+    # 23:59 and 00:01 IST on either side of midnight, and 05:29 IST (23:59 UTC)
+    post(
+        client,
+        live("ravi", 1_767_376_740_000, "Chennai", True),  # 2026-01-02 23:29 IST
+        live("ravi", 1_767_378_540_000, "Chennai", True),  # 2026-01-02 23:59 IST
+        live("ravi", 1_767_378_660_000, "Chennai", True),
+    )  # 2026-01-03 00:01 IST
+    dots = client.get("/api/overview").json()["dots"]["items"]
+    assert [(d["day"], d["minute"]) for d in dots] == [
+        ("2026-01-02", 23 * 60 + 29),
+        ("2026-01-02", 23 * 60 + 59),
+        ("2026-01-03", 1),
+    ]
