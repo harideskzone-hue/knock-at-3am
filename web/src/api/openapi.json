@@ -1,6 +1,282 @@
 {
   "components": {
     "schemas": {
+      "AlertDetail": {
+        "properties": {
+          "alert_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Alert Ids",
+            "type": "array"
+          },
+          "alerts": {
+            "items": {
+              "$ref": "#/components/schemas/StoredAlert"
+            },
+            "title": "Alerts",
+            "type": "array"
+          },
+          "first_local": {
+            "title": "First Local",
+            "type": "string"
+          },
+          "first_ts": {
+            "title": "First Ts",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_local": {
+            "title": "Last Local",
+            "type": "string"
+          },
+          "last_ts": {
+            "title": "Last Ts",
+            "type": "integer"
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/AlertNoteOut"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "record_count": {
+            "title": "Record Count",
+            "type": "integer"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/EventOut"
+            },
+            "title": "Records",
+            "type": "array"
+          },
+          "rule": {
+            "enum": [
+              "NIGHT",
+              "BURST",
+              "TWO_CITY"
+            ],
+            "title": "Rule",
+            "type": "string"
+          },
+          "user_key": {
+            "title": "User Key",
+            "type": "string"
+          },
+          "user_name": {
+            "title": "User Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "alert_ids",
+          "rule",
+          "user_key",
+          "user_name",
+          "first_ts",
+          "last_ts",
+          "first_local",
+          "last_local",
+          "record_count",
+          "reason",
+          "records",
+          "alerts",
+          "notes"
+        ],
+        "title": "AlertDetail",
+        "type": "object"
+      },
+      "AlertItem": {
+        "properties": {
+          "alert_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Alert Ids",
+            "type": "array"
+          },
+          "first_local": {
+            "title": "First Local",
+            "type": "string"
+          },
+          "first_ts": {
+            "title": "First Ts",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_local": {
+            "title": "Last Local",
+            "type": "string"
+          },
+          "last_ts": {
+            "title": "Last Ts",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "record_count": {
+            "title": "Record Count",
+            "type": "integer"
+          },
+          "rule": {
+            "enum": [
+              "NIGHT",
+              "BURST",
+              "TWO_CITY"
+            ],
+            "title": "Rule",
+            "type": "string"
+          },
+          "user_key": {
+            "title": "User Key",
+            "type": "string"
+          },
+          "user_name": {
+            "title": "User Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "alert_ids",
+          "rule",
+          "user_key",
+          "user_name",
+          "first_ts",
+          "last_ts",
+          "first_local",
+          "last_local",
+          "record_count",
+          "reason"
+        ],
+        "title": "AlertItem",
+        "type": "object"
+      },
+      "AlertList": {
+        "properties": {
+          "company_time_zone": {
+            "title": "Company Time Zone",
+            "type": "string"
+          },
+          "distance_not_checked": {
+            "title": "Distance Not Checked",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AlertItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "ranked": {
+            "title": "Ranked",
+            "type": "boolean"
+          },
+          "ranking_note": {
+            "title": "Ranking Note",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "items",
+          "ranked",
+          "ranking_note",
+          "distance_not_checked",
+          "company_time_zone"
+        ],
+        "title": "AlertList",
+        "type": "object"
+      },
+      "AlertNoteOut": {
+        "properties": {
+          "alert_id": {
+            "title": "Alert Id",
+            "type": "integer"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "integer"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "merged_with",
+              "late_record"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "alert_id",
+          "kind",
+          "detail",
+          "created_at"
+        ],
+        "title": "AlertNoteOut",
+        "type": "object"
+      },
+      "AlertRecordRef": {
+        "properties": {
+          "added_at": {
+            "title": "Added At",
+            "type": "integer"
+          },
+          "event_id": {
+            "title": "Event Id",
+            "type": "integer"
+          },
+          "role": {
+            "enum": [
+              "trigger",
+              "extension"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "event_id",
+          "seq",
+          "role",
+          "added_at"
+        ],
+        "title": "AlertRecordRef",
+        "type": "object"
+      },
       "CityCount": {
         "properties": {
           "city_raw": {
@@ -371,6 +647,14 @@
       },
       "ImportResult": {
         "properties": {
+          "alerts_created": {
+            "title": "Alerts Created",
+            "type": "integer"
+          },
+          "alerts_extended": {
+            "title": "Alerts Extended",
+            "type": "integer"
+          },
           "ambiguous_times": {
             "title": "Ambiguous Times",
             "type": "integer"
@@ -457,7 +741,9 @@
           "summary",
           "rows_skipped_failed",
           "needs_choice",
-          "warnings"
+          "warnings",
+          "alerts_created",
+          "alerts_extended"
         ],
         "title": "ImportResult",
         "type": "object"
@@ -539,6 +825,13 @@
       },
       "LiveResult": {
         "properties": {
+          "alerts": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Alerts",
+            "type": "array"
+          },
           "batch_id": {
             "anyOf": [
               {
@@ -565,7 +858,8 @@
         "required": [
           "batch_id",
           "events",
-          "clock_problems"
+          "clock_problems",
+          "alerts"
         ],
         "title": "LiveResult",
         "type": "object"
@@ -628,6 +922,78 @@
         "title": "RejectedPage",
         "type": "object"
       },
+      "StoredAlert": {
+        "properties": {
+          "alert_key": {
+            "title": "Alert Key",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "integer"
+          },
+          "fired_ts": {
+            "title": "Fired Ts",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "params": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                }
+              ]
+            },
+            "title": "Params",
+            "type": "object"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/AlertRecordRef"
+            },
+            "title": "Records",
+            "type": "array"
+          },
+          "rule_version": {
+            "title": "Rule Version",
+            "type": "string"
+          },
+          "trigger_event_id": {
+            "title": "Trigger Event Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "alert_key",
+          "reason",
+          "trigger_event_id",
+          "fired_ts",
+          "created_at",
+          "params",
+          "rule_version",
+          "records"
+        ],
+        "title": "StoredAlert",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -676,6 +1042,184 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/alerts": {
+      "get": {
+        "operationId": "list_alerts_api_alerts_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "rule",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "NIGHT",
+                    "BURST",
+                    "TWO_CITY"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rule"
+            }
+          },
+          {
+            "in": "query",
+            "name": "user",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "User"
+            }
+          },
+          {
+            "description": "UTC ms; groups ending before are left out",
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "UTC ms; groups ending before are left out",
+              "title": "Since"
+            }
+          },
+          {
+            "description": "UTC ms; groups starting after are left out",
+            "in": "query",
+            "name": "until",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "UTC ms; groups starting after are left out",
+              "title": "Until"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Alerts"
+      }
+    },
+    "/api/alerts/{alert_id}": {
+      "get": {
+        "operationId": "get_alert_api_alerts__alert_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "alert_id",
+            "required": true,
+            "schema": {
+              "title": "Alert Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Alert"
+      }
+    },
     "/api/data-quality": {
       "get": {
         "operationId": "data_quality_api_data_quality_get",
@@ -757,6 +1301,16 @@
               }
             },
             "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Internal Server Error"
           },
           "503": {
             "content": {
@@ -1001,6 +1555,16 @@
               }
             },
             "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Internal Server Error"
           },
           "503": {
             "content": {

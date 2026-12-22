@@ -83,7 +83,8 @@ LEARNER_ATTEMPTS = [
     "UPDATE alert SET rule_version = 'hidden'",
     "DELETE FROM alert",
     "INSERT OR REPLACE INTO alert SELECT * FROM alert",
-    "INSERT INTO alert_event(alert_id, seq, event_id, role, added_at) VALUES (1, 99, 1, 'extension', 0)",
+    "INSERT INTO alert_event(alert_id, seq, event_id, role, added_at)"
+    " VALUES (1, 99, 1, 'extension', 0)",
     "DELETE FROM alert_event",
     "INSERT INTO alert_note(alert_id, kind, detail, created_at)"
     " VALUES (1, 'merged_with', 'joined', 0)",

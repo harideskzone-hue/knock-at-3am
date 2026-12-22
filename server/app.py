@@ -13,12 +13,13 @@ from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from engine.csvparse import MAX_BYTES
+from server.api_alerts import build_alert_router
 from server.api_ingest import build_router
 from server.config import ALLOWED_HOSTS, CONTENT_SECURITY_POLICY, VERSION, WEB_DIST
 from server.db.connection import Role, connect
 from server.db.migrate import current_version, expected_schema_version
 from server.db.schema_check import verify_schema
-from server.ingest import WRITE_TIMEOUT_S, Ingestor
+from server.ingest import COMPANY_TZ, WRITE_TIMEOUT_S, Ingestor
 
 MAX_EVENT_BYTES = 5 * 1024 * 1024
 
@@ -118,6 +119,8 @@ def create_app(
             max_event_bytes,
         )
     )
+
+    app.include_router(build_alert_router(db_path, COMPANY_TZ))
 
     if web_dist is not None and web_dist.is_dir():
         app.mount("/", StaticFiles(directory=web_dist, html=True), name="web")

@@ -4,6 +4,40 @@
  */
 
 export interface paths {
+    "/api/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Alerts */
+        get: operations["list_alerts_api_alerts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/alerts/{alert_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Alert */
+        get: operations["get_alert_api_alerts__alert_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/data-quality": {
         parameters: {
             query?: never;
@@ -128,6 +162,113 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AlertDetail */
+        AlertDetail: {
+            /** Alert Ids */
+            alert_ids: number[];
+            /** Alerts */
+            alerts: components["schemas"]["StoredAlert"][];
+            /** First Local */
+            first_local: string;
+            /** First Ts */
+            first_ts: number;
+            /** Id */
+            id: number;
+            /** Last Local */
+            last_local: string;
+            /** Last Ts */
+            last_ts: number;
+            /** Notes */
+            notes: components["schemas"]["AlertNoteOut"][];
+            /** Reason */
+            reason: string;
+            /** Record Count */
+            record_count: number;
+            /** Records */
+            records: components["schemas"]["EventOut"][];
+            /**
+             * Rule
+             * @enum {string}
+             */
+            rule: "NIGHT" | "BURST" | "TWO_CITY";
+            /** User Key */
+            user_key: string;
+            /** User Name */
+            user_name: string;
+        };
+        /** AlertItem */
+        AlertItem: {
+            /** Alert Ids */
+            alert_ids: number[];
+            /** First Local */
+            first_local: string;
+            /** First Ts */
+            first_ts: number;
+            /** Id */
+            id: number;
+            /** Last Local */
+            last_local: string;
+            /** Last Ts */
+            last_ts: number;
+            /** Reason */
+            reason: string;
+            /** Record Count */
+            record_count: number;
+            /**
+             * Rule
+             * @enum {string}
+             */
+            rule: "NIGHT" | "BURST" | "TWO_CITY";
+            /** User Key */
+            user_key: string;
+            /** User Name */
+            user_name: string;
+        };
+        /** AlertList */
+        AlertList: {
+            /** Company Time Zone */
+            company_time_zone: string;
+            /** Distance Not Checked */
+            distance_not_checked: number;
+            /** Items */
+            items: components["schemas"]["AlertItem"][];
+            /** Ranked */
+            ranked: boolean;
+            /** Ranking Note */
+            ranking_note: string;
+            /** Total */
+            total: number;
+        };
+        /** AlertNoteOut */
+        AlertNoteOut: {
+            /** Alert Id */
+            alert_id: number;
+            /** Created At */
+            created_at: number;
+            /** Detail */
+            detail: string;
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "merged_with" | "late_record";
+        };
+        /** AlertRecordRef */
+        AlertRecordRef: {
+            /** Added At */
+            added_at: number;
+            /** Event Id */
+            event_id: number;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "trigger" | "extension";
+            /** Seq */
+            seq: number;
+        };
         /** CityCount */
         CityCount: {
             /** City Raw */
@@ -246,6 +387,10 @@ export interface components {
         };
         /** ImportResult */
         ImportResult: {
+            /** Alerts Created */
+            alerts_created: number;
+            /** Alerts Extended */
+            alerts_extended: number;
             /** Ambiguous Times */
             ambiguous_times: number;
             /** Clock Problems */
@@ -310,6 +455,8 @@ export interface components {
         };
         /** LiveResult */
         LiveResult: {
+            /** Alerts */
+            alerts: number[];
             /** Batch Id */
             batch_id: number | null;
             /** Clock Problems */
@@ -340,6 +487,29 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** StoredAlert */
+        StoredAlert: {
+            /** Alert Key */
+            alert_key: string;
+            /** Created At */
+            created_at: number;
+            /** Fired Ts */
+            fired_ts: number;
+            /** Id */
+            id: number;
+            /** Params */
+            params: {
+                [key: string]: number | string | boolean;
+            };
+            /** Reason */
+            reason: string;
+            /** Records */
+            records: components["schemas"]["AlertRecordRef"][];
+            /** Rule Version */
+            rule_version: string;
+            /** Trigger Event Id */
+            trigger_event_id: number;
+        };
         /** ValidationError */
         ValidationError: {
             /** Context */
@@ -362,6 +532,84 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_alerts_api_alerts_get: {
+        parameters: {
+            query?: {
+                rule?: ("NIGHT" | "BURST" | "TWO_CITY") | null;
+                user?: string | null;
+                /** @description UTC ms; groups ending before are left out */
+                since?: number | null;
+                /** @description UTC ms; groups starting after are left out */
+                until?: number | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_alert_api_alerts__alert_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alert_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     data_quality_api_data_quality_get: {
         parameters: {
             query?: never;
@@ -438,6 +686,15 @@ export interface operations {
             };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -617,6 +874,15 @@ export interface operations {
             };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

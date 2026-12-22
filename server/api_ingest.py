@@ -25,6 +25,7 @@ from server.ingest import (
     LiveRejected,
     Overlap,
     OverlapChoiceNeeded,
+    RulesFailed,
 )
 
 GUARD_HEADER = "X-VIZHI-Request"
@@ -47,6 +48,8 @@ class ImportResult(BaseModel):
     rows_skipped_failed: int
     needs_choice: bool
     warnings: list[str]
+    alerts_created: int
+    alerts_extended: int
 
 
 class ImportSummary(BaseModel):
@@ -113,6 +116,7 @@ class LiveResult(BaseModel):
     batch_id: int | None
     events: list[LiveEventRef]
     clock_problems: int
+    alerts: list[int]  # alerts created or extended by these records, already committed
 
 
 class CityCount(BaseModel):
@@ -174,6 +178,8 @@ def _need_type(request: Request, want: str) -> None:
 
 
 def _fail(exc: IngestError) -> HTTPException:
+    if isinstance(exc, RulesFailed):
+        return HTTPException(500, str(exc))
     if isinstance(exc, BusyError):
         return HTTPException(503, str(exc))
     if isinstance(exc, DuplicateFile | EventConflict):
@@ -187,7 +193,7 @@ def _open(db_path: Path) -> sqlite3.Connection:
     return connect(db_path, Role.CORE)
 
 
-def _event_out(r: sqlite3.Row) -> EventOut:
+def event_out(r: sqlite3.Row) -> EventOut:
     return EventOut(
         id=r["id"],
         batch_id=r["batch_id"],
@@ -209,7 +215,7 @@ def _event_out(r: sqlite3.Row) -> EventOut:
     )
 
 
-_EVENT_SQL = "SELECT e.*, p.city AS place_city FROM event e LEFT JOIN place p ON p.id = e.place_id"
+EVENT_SQL = "SELECT e.*, p.city AS place_city FROM event e LEFT JOIN place p ON p.id = e.place_id"
 
 
 def build_router(
@@ -218,6 +224,7 @@ def build_router(
     router = APIRouter(prefix="/api")
     write_errors: dict[int | str, dict[str, Any]] = {
         403: {"model": ErrorBody},
+        500: {"model": ErrorBody},
         409: {"model": ErrorBody},
         413: {"model": ErrorBody},
         415: {"model": ErrorBody},
@@ -270,6 +277,8 @@ def build_router(
             rows_skipped_failed=out.rows_skipped_failed,
             needs_choice=out.needs_choice,
             warnings=list(out.warnings),
+            alerts_created=out.alerts_created,
+            alerts_extended=out.alerts_extended,
         )
 
     @router.post(
@@ -305,6 +314,7 @@ def build_router(
                 for i, d in zip(out.event_ids, out.duplicates, strict=True)
             ],
             clock_problems=out.clock_problems,
+            alerts=out.alerts,
         )
         code = 201 if out.batch_id is not None else 200
         return JSONResponse(body.model_dump(), status_code=code)
@@ -395,12 +405,12 @@ def build_router(
                 "SELECT count(*) FROM event WHERE batch_id = ?", (batch_id,)
             ).fetchone()[0]
             rows = conn.execute(
-                f"{_EVENT_SQL} WHERE e.batch_id = ? ORDER BY e.line_no, e.id LIMIT ? OFFSET ?",
+                f"{EVENT_SQL} WHERE e.batch_id = ? ORDER BY e.line_no, e.id LIMIT ? OFFSET ?",
                 (batch_id, limit, offset),
             ).fetchall()
         finally:
             conn.close()
-        return EventPage(total=total, items=[_event_out(r) for r in rows])
+        return EventPage(total=total, items=[event_out(r) for r in rows])
 
     @router.get(
         "/events/{event_id}", response_model=EventOut, responses={404: {"model": ErrorBody}}
@@ -408,12 +418,12 @@ def build_router(
     def get_event(event_id: int) -> EventOut:
         conn = _open(db_path)
         try:
-            row = conn.execute(f"{_EVENT_SQL} WHERE e.id = ?", (event_id,)).fetchone()
+            row = conn.execute(f"{EVENT_SQL} WHERE e.id = ?", (event_id,)).fetchone()
         finally:
             conn.close()
         if row is None:
             raise HTTPException(404, f"no event #{event_id}")
-        return _event_out(row)
+        return event_out(row)
 
     @router.get("/data-quality", response_model=DataQuality)
     def data_quality() -> DataQuality:
