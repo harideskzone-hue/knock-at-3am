@@ -98,3 +98,8 @@ def migrate(conn: sqlite3.Connection, directory: Path = MIGRATIONS_DIR) -> list[
             raise
         done.append(version)
     return done
+
+
+def expected_schema_version(directory: Path = MIGRATIONS_DIR) -> int:
+    """The newest version the shipped migration files bring a database to."""
+    return len(list(directory.glob("*.sql")))

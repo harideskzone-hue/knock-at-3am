@@ -1,0 +1,96 @@
+"""The FastAPI app. Phase 0: health only."""
+
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable
+from pathlib import Path
+from typing import Literal
+
+from fastapi import FastAPI, Request, Response
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from server.config import ALLOWED_HOSTS, CONTENT_SECURITY_POLICY, VERSION, WEB_DIST
+from server.db.connection import Role, connect
+from server.db.migrate import current_version, expected_schema_version
+
+
+class DatabaseStatus(BaseModel):
+    status: Literal["ok", "error"]
+    detail: str | None
+
+
+class HealthResponse(BaseModel):
+    version: str
+    schema_version: int | None
+    database: DatabaseStatus
+
+
+def check_database(path: Path) -> HealthResponse:
+    """Look at the real database. Never creates it, never hides a problem."""
+    if not path.is_file():
+        return _error(None, f"database file is missing: {path.name}")
+    try:
+        conn = connect(path, Role.CORE)
+    except Exception as exc:
+        return _error(None, f"cannot open database: {exc}")
+    try:
+        conn.execute("SELECT 1").fetchone()
+        have = current_version(conn)
+    except Exception as exc:
+        return _error(None, f"database query failed: {exc}")
+    finally:
+        conn.close()
+    want = expected_schema_version()
+    if have != want:
+        return _error(have, f"schema version is {have}, expected {want}: run the migrations")
+    return HealthResponse(
+        version=VERSION, schema_version=have, database=DatabaseStatus(status="ok", detail=None)
+    )
+
+
+def _error(schema_version: int | None, detail: str) -> HealthResponse:
+    return HealthResponse(
+        version=VERSION,
+        schema_version=schema_version,
+        database=DatabaseStatus(status="error", detail=detail),
+    )
+
+
+def create_app(db_path: Path, web_dist: Path | None = WEB_DIST) -> FastAPI:
+    # Interactive docs load scripts from a CDN, so they are off. The schema stays available.
+    app = FastAPI(
+        title="VIZHI",
+        version=VERSION,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url="/api/openapi.json",
+    )
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(ALLOWED_HOSTS))
+
+    @app.middleware("http")
+    async def security_headers(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        response = await call_next(request)
+        response.headers["Content-Security-Policy"] = CONTENT_SECURITY_POLICY
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.get(
+        "/api/health",
+        response_model=HealthResponse,
+        responses={503: {"model": HealthResponse, "description": "Database not usable"}},
+    )
+    def health() -> JSONResponse:
+        result = check_database(db_path)
+        code = 200 if result.database.status == "ok" else 503
+        return JSONResponse(result.model_dump(), status_code=code)
+
+    if web_dist is not None and web_dist.is_dir():
+        app.mount("/", StaticFiles(directory=web_dist, html=True), name="web")
+    return app
