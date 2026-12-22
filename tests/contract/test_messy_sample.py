@@ -12,13 +12,14 @@ from server.ingest import Ingestor
 from server.places_seed import seed_places
 
 REPO = Path(__file__).resolve().parents[2]
-EXPECTED = {"records": 41, "accepted": 25, "rejected": 16, "skipped": 0, "unknown_city": 2}
+EXPECTED = {"records": 42, "accepted": 25, "rejected": 17, "skipped": 0, "unknown_city": 2}
 REASONS = [
     "expected 4 fields but found 3",
     "blank line",
     "quote appears inside",
     "user is empty",
     "control character",
+    "invisible or direction-changing",
     "longer than 256",
     "not a real date",
     "not a recognised time",

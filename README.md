@@ -27,9 +27,9 @@ times that have no seconds, two real failed logins in the same minute can look i
 page always shows the skipped count; tick "keep every row" to store them all.
 
 `samples/sample_logins.csv` (made-up, 5,658 records, all accepted) and `samples/messy_logins.csv`
-(made-up, 41 records written by `tools/make_messy_sample.py`) are included. The messy file's
-expected result is **41 records: 25 accepted, 16 rejected, 0 skipped, 2 unknown cities**. It holds
-every kind of rejected row, an unknown city, five identical failures, a decomposed-accent name and
+(made-up, 42 records written by `tools/make_messy_sample.py`) are included. The messy file's
+expected result is **42 records: 25 accepted, 17 rejected, 0 skipped, 2 unknown cities**. It holds
+every kind of rejected row, an unknown city, five identical failures, a decomposed-accent name, a zero-width-space look-alike of `priya` and
 hostile user names (`<img src=x onerror=alert(1)>`, `=HYPERLINK(...)`), which are stored and shown
 as plain text. `tests/contract/test_messy_sample.py` checks these counts.
 

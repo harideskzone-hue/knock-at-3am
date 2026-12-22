@@ -34,16 +34,12 @@ flags = st.sampled_from(["true", "false", "yes", "0", "maybe", ""])
 
 @st.composite
 def records(draw: st.DrawFn) -> str:
-    """One record as written to the file (may span lines when a field contains a newline)."""
+    """One record as written to the file: always one physical line."""
     kind = draw(st.integers(0, 9))
     if kind == 0:
-        return draw(st.sampled_from(["", "just one field", "a,b", "x,y,z,w,v"]))
+        return draw(st.sampled_from(["", "just one field", "a,b", "x,y,z,w,v", '"', '"a,b', 'a"b']))
     user = draw(cells)
-    if kind == 1:
-        user = user + draw(st.sampled_from(["\n", "\r\n"])) + "tail"  # multi-line, quoted
-    quoted_user = '"' + user.replace('"', '""') + '"' if (kind == 1 or "," in user) else user
-    if "," in user and kind != 1:
-        quoted_user = '"' + user.replace('"', '""') + '"'
+    quoted_user = '"' + user.replace('"', '""') + '"' if ("," in user or kind == 1) else user
     return ",".join([quoted_user, draw(times), draw(cities), draw(flags)])
 
 
@@ -68,9 +64,7 @@ def test_counts_and_raw_text_match_the_file(
     for i, rec in enumerate(recs):
         expected.append((line, rec))
         text += rec
-        line += (
-            sum(1 for _ in __import__("re").finditer(r"\r\n|\n|\r", rec)) + 1
-        )  # the record's own breaks, plus the one that ends it
+        line += 1
         if i < len(recs) - 1 or final_eol:
             text += eols[i + 1]
     if recs[-1] == "" and not final_eol:

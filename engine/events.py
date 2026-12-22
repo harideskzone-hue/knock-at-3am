@@ -7,6 +7,16 @@ from dataclasses import dataclass
 
 from engine.ordering import OrderKey
 
+_JOINERS = "\u200c\u200d"  # kept in the shown name (Indian scripts use them), not in the key
+
+
+def make_user_key(name: str) -> str:
+    """The one way a user name becomes a key: trimmed, lower case, NFC, no joiners."""
+    key = unicodedata.normalize("NFC", name.strip().lower())
+    for joiner in _JOINERS:
+        key = key.replace(joiner, "")
+    return key
+
 
 def _blank(value: object) -> bool:
     return type(value) is not str or not value.strip()
@@ -51,7 +61,7 @@ class LoginEvent:
         _pos("received_at", self.received_at, 0)
         _pos("batch_id", self.batch_id)
         _pos("line_no", self.line_no)
-        if self.user_key != unicodedata.normalize("NFC", self.user_name.strip().lower()):
+        if self.user_key != make_user_key(self.user_name):
             raise ValueError("user_key must be user_name trimmed and lower case (NFC)")
         if type(self.raw_text) is not str or not self.raw_text:
             raise ValueError("raw_text must be the original line")

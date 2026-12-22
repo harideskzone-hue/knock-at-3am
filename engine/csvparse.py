@@ -1,8 +1,9 @@
 """CSV parsing for imports. Pure: bytes in, rows and rejections out.
 
-Records follow RFC 4180 quoting (including line breaks inside quotes). `raw_text` is the exact
-record without its final line ending and `line_no` is its first physical line. Nothing is
-dropped silently: every record becomes a row or a rejection with a plain-English reason.
+A record is always ONE physical line (line breaks inside quotes are not supported), so a bad
+line is rejected alone and never swallows the lines after it. Quoting follows RFC 4180 within
+the line. `raw_text` is the exact line without its line ending and `line_no` its line number.
+Nothing is dropped silently: every record becomes a row or a rejection with a plain-English reason.
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ import unicodedata
 from collections.abc import Iterator
 from dataclasses import dataclass
 
+from engine.events import make_user_key
 from engine.timeparse import ParsedTime, parse_time
 
 MAX_BYTES = 50 * 1024 * 1024
@@ -22,6 +24,21 @@ MAX_TEXT = 256
 
 _EOL = re.compile(r"\r\n|\n|\r")
 _SEPARATORS = (",", ";", "\t")
+_SLASH = re.compile(r"^\s*(\d{1,2})/(\d{1,2})/(\d{4})")
+_MONTHS = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+]
 
 _ALIASES: dict[str, tuple[str, ...]] = {
     "user": ("user", "username", "user_name", "userid", "user_id", "account", "login", "name"),
@@ -80,38 +97,28 @@ class ParseResult:
     records: int  # data records after the header (rows + rejected)
     ambiguous_times: int
     delimiter: str
+    warnings: tuple[str, ...] = ()
 
 
 def _refuse(message: str, delimiter: str = ",") -> ParseResult:
     return ParseResult(message, (), (), 0, 0, delimiter)
 
 
+# Invisible or direction-changing characters make two different names look the same.
+_LOOK_ALIKE = frozenset(
+    "\u200b\u2060\ufeff\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
+)
+
+
+def _look_alike(text: str) -> str | None:
+    for c in text:
+        if c in _LOOK_ALIKE:
+            return f"U+{ord(c):04X}"
+    return None
+
+
 def _has_control(text: str) -> bool:
     return any(unicodedata.category(c) == "Cc" for c in text)
-
-
-def _in_quotes_after(line: str, in_quotes: bool, d: str) -> bool:
-    """Does a quoted field stay open at the end of this physical line?"""
-    if '"' not in line:
-        return in_quotes
-    state = "Q" if in_quotes else "S"  # S field start, U unquoted, Q quoted, A after closing quote
-    i, n = 0, len(line)
-    while i < n:
-        c = line[i]
-        if state == "Q":
-            if c == '"':
-                if i + 1 < n and line[i + 1] == '"':
-                    i += 1
-                else:
-                    state = "A"
-        elif c == d:
-            state = "S"
-        elif state == "S" and c == '"':
-            state = "Q"
-        elif state in ("S", "A"):
-            state = "U"
-        i += 1
-    return state == "Q"
 
 
 def _fields(record: str, d: str) -> list[str] | str:
@@ -195,10 +202,14 @@ def parse_fields(
 ) -> ParsedRow | str:
     """Validate one record's fields. Returns the row, or the reason it is rejected."""
     name = unicodedata.normalize("NFC", user).strip()
-    if not name:
+    user_key = make_user_key(name)
+    if not user_key:
         return "user is empty"
     if _has_control(name):
         return "user contains a control character"
+    hidden = _look_alike(name)
+    if hidden:
+        return f"user contains an invisible or direction-changing character ({hidden})"
     if len(name) > MAX_TEXT:
         return f"user is longer than {MAX_TEXT} characters"
     parsed = parse_time(time, company_tz)
@@ -209,6 +220,9 @@ def parse_fields(
         return "city is empty"
     if _has_control(place):
         return "city contains a control character"
+    hidden = _look_alike(place)
+    if hidden:
+        return f"city contains an invisible or direction-changing character ({hidden})"
     if len(place) > MAX_TEXT:
         return f"city is longer than {MAX_TEXT} characters"
     flag = success.strip().lower()
@@ -233,7 +247,7 @@ def parse_fields(
         line_no=line_no,
         raw_text=raw_text,
         user_name=name,
-        user_key=unicodedata.normalize("NFC", name.lower()),
+        user_key=user_key,
         ts_utc=parsed.ts_utc,
         city_raw=place,
         success=ok,
@@ -263,39 +277,25 @@ def _decode(data: bytes) -> str | ParseResult:
         )
 
 
-def _records(text: str, d: str, max_record: int) -> Iterator[tuple[int, str, str | None]]:
-    """Yield (line_no, raw_text, problem) for every record. `problem` is set for ones cut off."""
-    n = len(text)
-    rec_start, cursor, line_no, rec_line = 0, 0, 1, 1
-    in_quotes = False
+def _records(text: str, max_record: int) -> Iterator[tuple[int, str, str | None]]:
+    """Yield (line_no, raw_text, problem). A record is always ONE physical line, so a bad line
+    can never swallow the lines after it. A final line ending does not start another record."""
+    pos, line_no, n = 0, 1, len(text)
     for m in _EOL.finditer(text):
-        in_quotes = _in_quotes_after(text[cursor : m.start()], in_quotes, d)
-        if m.start() - rec_start > max_record:
-            yield rec_line, text[rec_start : rec_start + max_record], "too long"
-            in_quotes = False
-            rec_start, cursor, line_no = m.end(), m.end(), line_no + 1
-            rec_line = line_no
-            continue
-        line_no += 1
-        cursor = m.end()
-        if in_quotes:
-            continue
-        yield rec_line, text[rec_start : m.start()], None
-        rec_start, rec_line = m.end(), line_no
-    if rec_start < n:
-        in_quotes = _in_quotes_after(text[cursor:n], in_quotes, d)
-        tail_end = n
-        if (
-            in_quotes
-        ):  # an unterminated record runs to the end; its final line ending is not part of it
-            tail_end = (
-                n - 2 if text.endswith("\r\n") else n - 1 if text.endswith(("\n", "\r")) else n
-            )
-        raw = text[rec_start:tail_end]
-        if len(raw) > max_record:
-            yield rec_line, raw[:max_record], "too long"
-        else:
-            yield rec_line, raw, "unterminated" if in_quotes else None
+        raw = text[pos : m.start()]
+        yield (
+            (line_no, raw[:max_record], "too long")
+            if len(raw) > max_record
+            else (line_no, raw, None)
+        )
+        pos, line_no = m.end(), line_no + 1
+    if pos < n:
+        raw = text[pos:]
+        yield (
+            (line_no, raw[:max_record], "too long")
+            if len(raw) > max_record
+            else (line_no, raw, None)
+        )
 
 
 def parse_csv(
@@ -319,7 +319,7 @@ def parse_csv(
 
     first = _EOL.search(text)
     d = _detect_separator(text[: first.start()] if first else text)
-    records = _records(text, d, max_record_bytes)
+    records = _records(text, max_record_bytes)
     try:
         header_line, header_raw, header_problem = next(records)
     except StopIteration:  # pragma: no cover - text is not blank
@@ -359,6 +359,9 @@ def parse_csv(
     count = 0
     ambiguous = 0
     month_first: tuple[int, str] | None = None
+    slash_total = 0
+    slash_clear = 0  # slash dates that can only be day-first
+    slash_example: str | None = None
     width = len(header)
 
     def get(parts: list[str], name: str) -> str | None:
@@ -370,9 +373,6 @@ def parse_csv(
             return _refuse("The file has more than 1,000,000 rows.", d)
         if problem == "too long":
             rejected.append(Rejection(line_no, raw, "the record is longer than the 64 KB limit"))
-            continue
-        if problem == "unterminated":
-            rejected.append(Rejection(line_no, raw, "a quote was opened but never closed"))
             continue
         if not raw.strip():
             rejected.append(Rejection(line_no, raw, "blank line"))
@@ -386,6 +386,13 @@ def parse_csv(
                 Rejection(line_no, raw, f"expected {width} fields but found {len(parts)} fields")
             )
             continue
+        sm = _SLASH.match(parts[index["time"]])
+        if sm:
+            slash_total += 1
+            if int(sm[1]) > 12 or int(sm[2]) > 12:
+                slash_clear += 1
+            elif slash_example is None:
+                slash_example = parts[index["time"]].strip()
         result = parse_fields(
             user=parts[index["user"]],
             time=parts[index["time"]],
@@ -416,4 +423,14 @@ def parse_csv(
         )
     if count == 0:
         return _refuse("The file has a header but no records.", d)
-    return ParseResult(None, tuple(rows), tuple(rejected), count, ambiguous, d)
+    warnings: list[str] = []
+    if slash_total and slash_clear == 0 and slash_example is not None:
+        sm = _SLASH.match(slash_example)
+        assert sm is not None  # noqa: S101 - matched when it was recorded
+        warnings.append(
+            f"All {slash_total} slash date(s) in this file could be read either way "
+            "(day/month or month/day). They were read day-first, for example "
+            f"'{slash_example}' as {int(sm[1])} {_MONTHS[int(sm[2]) - 1]} {sm[3]}. "
+            "If this file is month-first, these dates are wrong: do not rely on them."
+        )
+    return ParseResult(None, tuple(rows), tuple(rejected), count, ambiguous, d, tuple(warnings))

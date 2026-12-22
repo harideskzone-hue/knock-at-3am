@@ -17,8 +17,7 @@ kumar,2026-11-23 13:00,Atlantis,true
 lakshmi,2026-11-23 13:05,Gotham,false
 "<img src=x onerror=alert(1)>",2026-11-23 14:00,Chennai,true
 "=HYPERLINK(""http://evil.example"",""click"")",2026-11-23 14:01,Chennai,false
-"bad
-name",2026-11-23 15:03,Chennai,true
+"badname",2026-11-23 15:03,Chennai,true
 "'; DROP TABLE event; --",2026-11-23 14:02,Chennai,true
 José,2026-11-23 14:03,Chennai,true
 ana,2026-11-23 16:00:15.250,Chennai,TRUE
@@ -35,10 +34,10 @@ eesha,2026-11-24 04:00,Kolkata,no
 farid,2026-11-24 04:01,Chennai,0
 ravi2,2026-11-23 15:05,Chennai,maybe
 sam,2026-11-23 15:06,,true
-tara,2026-11-23 15:07,"Chen
-nai",true
+tara,2026-11-23 15:07,"Chennai",true
 uma,2026-11-23 15:08 +25:00,Chennai,true
 vik,1969-12-31 23:00,Chennai,true
 wes,yesterday,Chennai,true
 xia,2026-11-23 15:09,Chennai,true,extra
 yan,2026-11-23 24:00,Chennai,true
+priya​,2026-11-23 15:10,Chennai,true

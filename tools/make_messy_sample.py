@@ -38,20 +38,21 @@ BAD = [
     "",  # blank line
     'omar,2026-11-23 15:01,Chen"nai,true',  # stray quote
     ",2026-11-23 15:02,Chennai,true",  # empty user
-    '"bad\nname",2026-11-23 15:03,Chennai,true',  # control character in user (two lines)
+    '"bad\x07name",2026-11-23 15:03,Chennai,true',  # control character (BEL) in user
     "x" * 257 + ",2026-11-23 15:04,Chennai,true",  # user too long
     "pia,2026-02-30 10:00,Chennai,true",  # not a real date
     "quinn,2026-11-23,Chennai,true",  # no time of day
     "ravi2,2026-11-23 15:05,Chennai,maybe",  # success not recognised
     "sam,2026-11-23 15:06,,true",  # empty city
-    'tara,2026-11-23 15:07,"Chen\nnai",true',  # control character in city (two lines)
+    'tara,2026-11-23 15:07,"Chen\x07nai",true',  # control character (BEL) in city
     "uma,2026-11-23 15:08 +25:00,Chennai,true",  # offset out of range
     "vik,1969-12-31 23:00,Chennai,true",  # before 1970
     "wes,yesterday,Chennai,true",  # not a time
     "xia,2026-11-23 15:09,Chennai,true,extra",  # too many fields
     "yan,2026-11-23 24:00,Chennai,true",  # hour 24
+    "priya\u200b,2026-11-23 15:10,Chennai,true",  # zero-width space: a look-alike of priya
 ]
-EXPECTED = {"records": 41, "accepted": 25, "rejected": 16, "skipped": 0, "unknown_city": 2}
+EXPECTED = {"records": 42, "accepted": 25, "rejected": 17, "skipped": 0, "unknown_city": 2}
 
 # Interleave bad rows among the good ones so line numbers are not a simple pattern.
 rows: list[str] = []
@@ -64,7 +65,7 @@ for i, row in enumerate(GOOD):
             rows.append(nxt)
 rows.extend(bad)
 
-if not (len(GOOD) == 25 and len(BAD) == 16 and len(rows) == 41):
+if not (len(GOOD) == 25 and len(BAD) == 17 and len(rows) == 42):
     raise SystemExit("sample counts changed: update EXPECTED, the test and the README")
 
 if __name__ == "__main__":

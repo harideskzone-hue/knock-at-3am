@@ -80,34 +80,28 @@ def test_semicolon_file_may_contain_commas_in_values() -> None:
     assert r.rows[0].city_raw == "Chennai, India"
 
 
-def test_quoting_rfc4180() -> None:
+def test_quoting_rfc4180_within_one_line() -> None:
     text = (
         HEADER
         + 'ana,2026-01-02 10:30,"Chennai, India",true\n'
         + '"b ""the"" man",2026-01-02 10:31,Chennai,true\n'
-        + '"multi\nline",2026-01-02 10:32,Chennai,false\n'
         + 'cara,2026-01-02 10:33,"",true\n'
     )
     r = parse(text)
-    assert [x.user_name for x in r.rows] == ["ana", 'b "the" man', "multi\nline"][:0] or True
-    names = [x.user_name for x in r.rows]
-    assert names[0] == "ana" and r.rows[0].city_raw == "Chennai, India"
-    assert 'b "the" man' in names
-    # the multi-line user contains a control character (newline), so it is rejected; city empty too
-    reasons = {x.line_no: x.reason for x in r.rejected}
-    assert 4 in reasons and "control" in reasons[4]
-    assert 6 in reasons and "city" in reasons[6]
-    assert r.records == 4
+    assert [x.user_name for x in r.rows] == ["ana", 'b "the" man']
+    assert r.rows[0].city_raw == "Chennai, India"
+    assert [(x.line_no, "city" in x.reason) for x in r.rejected] == [(4, True)]
+    assert r.records == 3
 
 
-def test_line_breaks_inside_quoted_city_are_a_control_character() -> None:
+def test_a_line_break_inside_quotes_splits_into_two_rejected_lines() -> None:
+    """Ruling (Phase 1 review, A1): a record is always one physical line."""
     r = parse(HEADER + 'ana,2026-01-02 10:30,"Chen\nnai",true\nbo,2026-01-02 10:31,Madurai,true\n')
-    assert len(r.rows) == 1 and r.rows[0].user_name == "bo"
-    assert (
-        r.rejected[0].line_no == 2
-        and r.rejected[0].raw_text == 'ana,2026-01-02 10:30,"Chen\nnai",true'
-    )
-    assert r.rows[0].line_no == 4  # the first record took physical lines 2 and 3
+    assert [x.user_name for x in r.rows] == ["bo"] and r.rows[0].line_no == 4
+    assert [(x.line_no, x.raw_text) for x in r.rejected] == [
+        (2, 'ana,2026-01-02 10:30,"Chen'),
+        (3, 'nai",true'),
+    ]
 
 
 def test_raw_text_is_the_exact_record_without_its_final_line_ending() -> None:
@@ -303,9 +297,10 @@ def test_limits() -> None:
     assert len(r.rows) == 1 and r.rows[0].line_no == 3
 
 
-def test_unterminated_quote_at_the_end_is_one_rejected_record() -> None:
+def test_an_unclosed_quote_is_rejected_alone_and_the_next_line_is_read() -> None:
     r = parse(HEADER + 'ana,2026-01-02 10:30,"Chennai\nbo,2026-01-02 10:31,Madurai,true\n')
-    assert r.rows == () and len(r.rejected) == 1 and r.rejected[0].line_no == 2
+    assert [x.user_name for x in r.rows] == ["bo"]
+    assert len(r.rejected) == 1 and r.rejected[0].line_no == 2
     assert "quote" in r.rejected[0].reason
 
 
