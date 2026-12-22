@@ -12,10 +12,15 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from engine.csvparse import MAX_BYTES
+from server.api_ingest import build_router
 from server.config import ALLOWED_HOSTS, CONTENT_SECURITY_POLICY, VERSION, WEB_DIST
 from server.db.connection import Role, connect
 from server.db.migrate import current_version, expected_schema_version
 from server.db.schema_check import verify_schema
+from server.ingest import WRITE_TIMEOUT_S, Ingestor
+
+MAX_EVENT_BYTES = 5 * 1024 * 1024
 
 
 class DatabaseStatus(BaseModel):
@@ -65,7 +70,15 @@ def _error(schema_version: int | None, detail: str) -> HealthResponse:
     )
 
 
-def create_app(db_path: Path, web_dist: Path | None = WEB_DIST) -> FastAPI:
+def create_app(
+    db_path: Path,
+    web_dist: Path | None = WEB_DIST,
+    *,
+    write_timeout_s: float = WRITE_TIMEOUT_S,
+    max_import_bytes: int = MAX_BYTES,
+    max_event_bytes: int = MAX_EVENT_BYTES,
+    ingestor: Ingestor | None = None,
+) -> FastAPI:
     # Interactive docs load scripts from a CDN, so they are off. The schema stays available.
     app = FastAPI(
         title="VIZHI",
@@ -96,6 +109,15 @@ def create_app(db_path: Path, web_dist: Path | None = WEB_DIST) -> FastAPI:
         result = check_database(db_path)
         code = 200 if result.database.status == "ok" else 503
         return JSONResponse(result.model_dump(), status_code=code)
+
+    app.include_router(
+        build_router(
+            db_path,
+            ingestor or Ingestor(db_path, write_timeout=write_timeout_s),
+            max_import_bytes,
+            max_event_bytes,
+        )
+    )
 
     if web_dist is not None and web_dist.is_dir():
         app.mount("/", StaticFiles(directory=web_dist, html=True), name="web")

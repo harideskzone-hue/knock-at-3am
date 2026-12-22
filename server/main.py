@@ -12,6 +12,7 @@ from server.config import HOST, database_path, port
 from server.db.connection import Role, connect
 from server.db.migrate import MigrationError, migrate
 from server.db.schema_check import verify_schema
+from server.places_seed import PlaceSeedError, seed_places
 
 
 def uvicorn_config(db_path: Path) -> uvicorn.Config:
@@ -25,7 +26,9 @@ def run() -> None:
     try:
         applied = migrate(conn)
         problems = verify_schema(conn)
-    except MigrationError as exc:
+        if not problems:
+            seed_places(conn)
+    except (MigrationError, PlaceSeedError) as exc:
         print(f"refusing to start: {exc}", file=sys.stderr)
         raise SystemExit(1) from exc
     finally:

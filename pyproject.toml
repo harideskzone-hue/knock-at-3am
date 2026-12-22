@@ -25,6 +25,8 @@ select = ["E", "F", "I", "B", "UP", "S", "SIM"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S608", "S603", "S607", "S104"]
+# SQL there is built only from module constants (the skipped-row marker), never request data.
+"server/api_ingest.py" = ["S608"]
 "tools/**" = ["S603", "S607"]
 
 [tool.mypy]
