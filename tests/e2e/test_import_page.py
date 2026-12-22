@@ -256,7 +256,7 @@ def test_the_alert_centre_lists_alerts_as_plain_text_worst_first_or_newest_first
     for query, first, second in (("", "BURST", "NIGHT"), ("?sort=newest", "BURST", "NIGHT")):
         page.goto(server.url + "/#/alerts" + query)
         expect(page.get_by_test_id("showing")).to_contain_text("Showing 1-2 of 2")
-        expect(page.get_by_test_id("showing")).to_contain_text("Ordered by fixed rules")
+        expect(page.get_by_test_id("showing")).to_contain_text("Ordered by fixed, visible rules.")
         rows = page.get_by_test_id("alert-row")
         expect(rows.nth(0)).to_have_attribute("data-rule", first)
         expect(rows.nth(1)).to_have_attribute("data-rule", second)

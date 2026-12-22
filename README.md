@@ -58,7 +58,7 @@ and hour with the 1-4 a.m. band, the five worst alerts), Alert centre (one list,
 filters, real paging), Alert detail (why it is placed where it is, every record with the
 original line, file and line number, observed vs calculated), Import, and Add a login (through
 the real `POST /api/events`). Alerts are ordered by fixed rules ("order-1"): High, Medium, Low,
-then repeats, then newest. No AI score yet. New alerts appear without a reload through
+then repeats, then newest ("Ordered by fixed, visible rules."). New alerts appear without a reload through
 `GET /api/stream`.
 
     python tools/measure_api.py        API times on the 18,761-alert database

@@ -186,7 +186,7 @@ def test_reasons_are_plain_and_say_may_have_been_guessed() -> None:
     inputs, points = engine_inputs(alerts, ev, PLACES)
     got = {p.id: p for p in place_alerts(inputs, points, "Asia/Kolkata")}
     assert ORDER_VERSION == "order-1"
-    assert ORDER_NOTE == "Ordered by fixed rules. No AI score yet."
+    assert ORDER_NOTE == "Ordered by fixed, visible rules."
     text = " | ".join(got[1].reasons)
     assert "A login from the same city succeeded after the failures" in text
     assert "may have been guessed" in text

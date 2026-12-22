@@ -30,7 +30,7 @@ from engine.alerts import Rule
 from engine.rules import PlacePoint, RuleRecord, km
 
 ORDER_VERSION = "order-1"
-ORDER_NOTE = "Ordered by fixed rules. No AI score yet."
+ORDER_NOTE = "Ordered by fixed, visible rules."
 
 GUESS_FROM_FAILURE = 5  # from the 5th failure's time...
 GUESS_AFTER_MS = 3_600_000  # ...up to 60 minutes after the last failure

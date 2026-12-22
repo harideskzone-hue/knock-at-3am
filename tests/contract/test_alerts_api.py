@@ -67,7 +67,7 @@ def test_list_is_filtered_and_paged(client: TestClient) -> None:
     listing = client.get("/api/alerts").json()
     # Phase 3 replaced "not ranked yet" with the fixed-rule order (Part B); still no severity.
     assert listing["order_version"] == "order-1"
-    assert listing["order_note"] == "Ordered by fixed rules. No AI score yet."
+    assert listing["order_note"] == "Ordered by fixed, visible rules."
     assert "severity" not in json.dumps(listing).lower()
 
 
