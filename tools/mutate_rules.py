@@ -1,9 +1,10 @@
-"""Test 13: change each rule limit by one, and each "at most" to "less than" (and each "at
-least" to "more than"), one at a time, in engine/rules.py. Every change must make a test fail.
+"""Test 13 (Phase 2) and Phase 3 A2: change each rule limit by one, and each "at most" to
+"less than" (and each "at least" to "more than"), one at a time, in engine/rules.py; and the
+island reads and lateness check in server/alerts_store.py. Every change must make a test fail.
 
     python tools/mutate_rules.py [--out review/mutations.txt]
 
-The file is restored after every mutation, and checked unchanged at the end.
+Each file is restored after every mutation, and checked unchanged at the end.
 """
 
 from __future__ import annotations
@@ -18,7 +19,14 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 TARGET = REPO / "engine" / "rules.py"
-TESTS = ["tests/unit/test_rules_boundaries.py", "tests/property/test_rules_agreement.py"]
+TESTS = [
+    "tests/unit/test_rules_boundaries.py",
+    "tests/property/test_islands.py",
+    "tests/contract/test_alerts_phase3.py",
+    "tests/property/test_rules_agreement.py",
+    "tests/contract/test_alerts_store.py",
+    "tests/contract/test_islands_store.py",
+]
 
 MUTATIONS: list[tuple[str, str, str]] = [
     ("BURST window 600,000 -> 599,999", "BURST_WINDOW_MS = 600_000", "BURST_WINDOW_MS = 599_999"),
@@ -82,9 +90,14 @@ MUTATIONS: list[tuple[str, str, str]] = [
         "r.ts_utc - groups[-1][-1].ts_utc < gap_ms",
     ),
     (
-        "TWO_CITY window 'at most' -> 'less than'",
-        "b.ts_utc - a.ts_utc > TWO_CITY_WINDOW_MS",
-        "b.ts_utc - a.ts_utc >= TWO_CITY_WINDOW_MS",
+        "TWO_CITY window 'at most' -> 'less than' (later side)",
+        "ts[i] <= r.ts_utc + TWO_CITY_WINDOW_MS",
+        "ts[i] < r.ts_utc + TWO_CITY_WINDOW_MS",
+    ),
+    (
+        "TWO_CITY window 'at most' -> 'less than' (earlier side)",
+        "i = bisect_left(ts, r.ts_utc - TWO_CITY_WINDOW_MS)",
+        "i = bisect_left(ts, r.ts_utc - TWO_CITY_WINDOW_MS + 1)",
     ),
     (
         "NIGHT start 'from' inclusive -> exclusive",
@@ -103,8 +116,8 @@ MUTATIONS: list[tuple[str, str, str]] = [
     ),
     (
         "TWO_CITY 'at least 200 km' -> 'more than 200 km'",
-        "dist[pair] >= TWO_CITY_MIN_KM",
-        "dist[pair] > TWO_CITY_MIN_KM",
+        "km(places[p], places[q]) >= TWO_CITY_MIN_KM",
+        "km(places[p], places[q]) > TWO_CITY_MIN_KM",
     ),
     (
         "NIGHT counts failures too",
@@ -117,55 +130,102 @@ MUTATIONS: list[tuple[str, str, str]] = [
         "fails = list(recs)",
     ),
     (
-        "TWO_CITY compares only the next record, not every record in the hour",
-        "for b in known[i + 1 :]:",
-        "for b in known[i + 1 : i + 2]:",
+        "TWO_CITY looks only at the other place's next record, not every record in the hour",
+        "            if i < len(ts) and ts[i] <= r.ts_utc + TWO_CITY_WINDOW_MS:",
+        "            i = bisect_left(ts, r.ts_utc)\n"
+        "            if i < len(ts) and ts[i] <= r.ts_utc + TWO_CITY_WINDOW_MS:",
+    ),
+    (
+        "islands split at exactly an hour ('at most' -> 'less than')",
+        "if out and r.ts_utc - out[-1][-1].ts_utc <= ISLAND_GAP_MS:",
+        "if out and r.ts_utc - out[-1][-1].ts_utc < ISLAND_GAP_MS:",
+    ),
+    (
+        "island gap 3,600,000 -> 600,000 (only the BURST limits)",
+        "ISLAND_GAP_MS = max(BURST_WINDOW_MS, BURST_JOIN_MS, TWO_CITY_WINDOW_MS, TWO_CITY_JOIN_MS)",
+        "ISLAND_GAP_MS = max(BURST_WINDOW_MS, BURST_JOIN_MS)",
     ),
 ]
+
+STORE = REPO / "server" / "alerts_store.py"
+# Phase 3 A2/A3: the island reads and the lateness check in storage.
+STORE_MUTATIONS: list[tuple[str, str, str]] = [
+    (
+        "store: island reaches back 'at most' an hour -> 'less than'",
+        "user_key = ? AND ts_utc >= ? AND ts_utc < ?",
+        "user_key = ? AND ts_utc > ? AND ts_utc < ?",
+    ),
+    (
+        "store: island reaches forward 'at most' an hour -> 'less than'",
+        "user_key = ? AND ts_utc > ? AND ts_utc <= ?",
+        "user_key = ? AND ts_utc > ? AND ts_utc < ?",
+    ),
+    (
+        "store: island never reaches back (only the new record's later side)",
+        "            (user, lo - ISLAND_GAP_MS, lo),",
+        "            (user, lo, lo),",
+    ),
+    (
+        "store: a second new record of the same island starts its own island",
+        "        if not reach or t > reach[-1][1]:",
+        "        if True:",
+    ),
+    (
+        "store: clock-problem records count when deciding lateness (A3)",
+        " AND ts_utc <= received_at + ?",
+        " AND ts_utc <= received_at + ? + 1e18",
+    ),
+    (
+        "store: stored alerts looked up by (rule, record) only, ignoring the city pair",
+        "    return home.get((s.rule, pair, min(s.records)))",
+        "    return next((v for k, v in home.items()"
+        " if k[0] is s.rule and k[2] == min(s.records)), None)",
+    ),
+]
+
+
+def _run_one(path: Path, original: str, name: str, old: str, new: str) -> tuple[bool, str]:
+    if original.count(old) != 1:
+        raise SystemExit(f"mutation '{name}': text found {original.count(old)} times")
+    path.write_text(original.replace(old, new))
+    # Same-size edits within one second would let Python reuse the previous mutant's
+    # bytecode, so the cache is removed before every run and never written.
+    shutil.rmtree(path.parent / "__pycache__", ignore_errors=True)
+    run = subprocess.run(  # noqa: S603
+        [sys.executable, "-B", "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", *TESTS],
+        env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    first = next((ln for ln in run.stdout.splitlines() if ln.startswith("FAILED")), "")
+    return run.returncode != 0, first[7:110]
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path)
     args = ap.parse_args()
-    original = TARGET.read_text()
-    digest = hashlib.sha256(original.encode()).hexdigest()
+    plan = [(TARGET, m) for m in MUTATIONS] + [(STORE, m) for m in STORE_MUTATIONS]
+    originals = {p: p.read_text() for p in (TARGET, STORE)}
+    digests = {p: hashlib.sha256(t.encode()).hexdigest() for p, t in originals.items()}
     lines, survived = [], 0
     try:
-        for name, old, new in MUTATIONS:
-            if original.count(old) != 1:
-                raise SystemExit(f"mutation '{name}': text found {original.count(old)} times")
-            TARGET.write_text(original.replace(old, new))
-            # Same-size edits within one second would let Python reuse the previous mutant's
-            # bytecode, so the cache is removed before every run and never written.
-            shutil.rmtree(TARGET.parent / "__pycache__", ignore_errors=True)
-            run = subprocess.run(  # noqa: S603
-                [
-                    sys.executable,
-                    "-B",
-                    "-m",
-                    "pytest",
-                    "-q",
-                    "-x",
-                    "-p",
-                    "no:cacheprovider",
-                    *TESTS,
-                ],
-                env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
-                cwd=REPO,
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-            failed = run.returncode != 0
-            first = next((ln for ln in run.stdout.splitlines() if ln.startswith("FAILED")), "")
+        for path, (name, old, new) in plan:
+            try:
+                failed, first = _run_one(path, originals[path], name, old, new)
+            finally:
+                path.write_text(originals[path])
             survived += not failed
-            lines.append(f"{'caught  ' if failed else 'SURVIVED'} | {name} | {first[7:110]}")
+            lines.append(f"{'caught  ' if failed else 'SURVIVED'} | {name} | {first}")
     finally:
-        TARGET.write_text(original)
-        shutil.rmtree(TARGET.parent / "__pycache__", ignore_errors=True)
-    assert hashlib.sha256(TARGET.read_text().encode()).hexdigest() == digest  # noqa: S101
-    report = "\n".join(lines) + f"\n\n{len(MUTATIONS) - survived} of {len(MUTATIONS)} caught\n"
+        for path, text in originals.items():
+            path.write_text(text)
+            shutil.rmtree(path.parent / "__pycache__", ignore_errors=True)
+    for path, digest in digests.items():
+        assert hashlib.sha256(path.read_text().encode()).hexdigest() == digest  # noqa: S101
+    report = "\n".join(lines) + f"\n\n{len(plan) - survived} of {len(plan)} caught\n"
     print(report)
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)

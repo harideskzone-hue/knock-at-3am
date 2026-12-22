@@ -107,3 +107,9 @@ def test_a_forged_alert_stops_the_write_and_changes_nothing(ing: Ingestor, db: P
     assert "nothing was stored" in str(err.value)
     assert isinstance(err.value.__cause__, RulesInconsistent)
     assert state(db) == before
+
+
+def test_new_records_of_one_island_evaluate_it_once(ing: Ingestor) -> None:
+    out = ing.store_live([live("ravi", T0 + i * MIN, "Chennai", False) for i in range(10)])
+    assert out.records_evaluated == 10
+    assert out.alerts == [1]
