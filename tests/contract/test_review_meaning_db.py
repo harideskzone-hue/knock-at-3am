@@ -61,10 +61,33 @@ def test_verified_link_without_or_with_a_missing_review_is_refused(
         conn.execute(LINK, (999,))
 
 
+@pytest.fixture
+def core_conn(seeded_path: Path, conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
+    c = connect(seeded_path, Role.CORE)
+    yield c
+    c.close()
+
+
+def test_the_learner_cannot_upgrade_a_link_at_all(
+    seeded_path: Path, core_conn: sqlite3.Connection
+) -> None:
+    """Only core may change an existing link (the learner may only move is_current)."""
+    core_conn.execute(
+        "INSERT INTO case_link(case_id, strength, reason, user_a, user_b)"
+        " VALUES (1,'suspected','r','a','b')"
+    )
+    learner = connect(seeded_path, Role.LEARNER)
+    with pytest.raises(sqlite3.DatabaseError, match="not authorized"):
+        learner.execute("UPDATE case_link SET strength='verified', review_id=1 WHERE id=1")
+    learner.close()
+    assert core_conn.execute("SELECT strength FROM case_link").fetchone()[0] == "suspected"
+
+
 @pytest.mark.parametrize("review_id", [2, 3])
 def test_an_existing_link_cannot_be_upgraded_to_verified_with_the_wrong_review(
-    conn: sqlite3.Connection, review_id: int
+    core_conn: sqlite3.Connection, review_id: int
 ) -> None:
+    conn = core_conn
     conn.execute(
         "INSERT INTO case_link(case_id, strength, reason, user_a, user_b)"
         " VALUES (1,'suspected','r','a','b')"

@@ -9,9 +9,10 @@ protected row without firing the delete trigger (blueprint section 12).
 Roles
 -----
 core     full access; the only role that may write facts, alerts, reviews and the audit log.
-learner  an authorizer refuses every write to the protected tables and refuses dropping or
-         creating triggers, tables, attaching databases and every PRAGMA. This guards against
-         mistakes in learner code. It is not a sandbox against hostile code in the same process.
+learner  an authorizer ALLOW-LIST: read, transactions, INSERT into the learned tables, and UPDATE
+         of `is_current` on assessment and case_file. Everything else is denied by default. This
+         protects against mistakes in learner code. It is not a sandbox against hostile code in
+         the same process.
 """
 
 from __future__ import annotations
@@ -35,47 +36,51 @@ class VizhiConnection(sqlite3.Connection):
     settings: dict[str, str | int]
 
 
-# Insert-only fact tables (blueprint section 12). The Phase 0 brief names six for the learner;
-# the other three are also insert-only, so the learner is denied them too (decision D3).
-PROTECTED_TABLES = frozenset(
+# ALLOW-LIST. Anything not named here is denied, including every future table and every SQL
+# action SQLite adds later. The learner may read, use transactions, add rows to the learned
+# tables below, and flip `is_current` on two of them. Nothing else.
+LEARNER_INSERT_TABLES = frozenset(
     {
-        "event",
-        "alert",
-        "alert_event",
-        "alert_note",
-        "review",
-        "audit_log",
-        "import_batch",
-        "rejected_row",
-        "schema_migration",
+        "assessment",
+        "case_file",
+        "case_member",
+        "case_alert",
+        "case_link",
+        "learning_state",
+        "checkpoint",
+        "blind_spot",
     }
 )
-
-_WRITES_TO_TABLE = {sqlite3.SQLITE_INSERT, sqlite3.SQLITE_UPDATE, sqlite3.SQLITE_DELETE}
-_ALWAYS_DENIED = {
-    sqlite3.SQLITE_PRAGMA,
-    sqlite3.SQLITE_DROP_TRIGGER,
-    sqlite3.SQLITE_DROP_TEMP_TRIGGER,
-    sqlite3.SQLITE_CREATE_TRIGGER,
-    sqlite3.SQLITE_CREATE_TEMP_TRIGGER,
-    sqlite3.SQLITE_DROP_TABLE,
-    sqlite3.SQLITE_DROP_TEMP_TABLE,
-    sqlite3.SQLITE_ALTER_TABLE,
-    sqlite3.SQLITE_ATTACH,
-    sqlite3.SQLITE_DETACH,
-    sqlite3.SQLITE_DROP_VIEW,
-    sqlite3.SQLITE_DROP_TEMP_VIEW,
+LEARNER_UPDATE_COLUMNS: dict[str, frozenset[str]] = {
+    "assessment": frozenset({"is_current"}),
+    "case_file": frozenset({"is_current"}),
+}
+_SQLITE_RECURSIVE = 33  # not named in Python's sqlite3 module
+_ALWAYS_OK = {
+    sqlite3.SQLITE_READ,
+    sqlite3.SQLITE_SELECT,
+    sqlite3.SQLITE_FUNCTION,
+    sqlite3.SQLITE_TRANSACTION,
+    sqlite3.SQLITE_SAVEPOINT,
+    _SQLITE_RECURSIVE,
 }
 
 
 def _learner_authorizer(
     action: int, arg1: str | None, arg2: str | None, db: str | None, source: str | None
 ) -> int:
-    if action in _ALWAYS_DENIED:
-        return sqlite3.SQLITE_DENY
-    if action in _WRITES_TO_TABLE and (arg1 or "").lower() in PROTECTED_TABLES:
-        return sqlite3.SQLITE_DENY
-    return sqlite3.SQLITE_OK
+    if action in _ALWAYS_OK:
+        return sqlite3.SQLITE_OK
+    table = (arg1 or "").lower()
+    if action == sqlite3.SQLITE_INSERT and table in LEARNER_INSERT_TABLES:
+        return sqlite3.SQLITE_OK
+    if (
+        action == sqlite3.SQLITE_UPDATE
+        and arg2 is not None
+        and arg2.lower() in LEARNER_UPDATE_COLUMNS.get(table, frozenset())
+    ):
+        return sqlite3.SQLITE_OK
+    return sqlite3.SQLITE_DENY  # deny by default
 
 
 def effective_settings(conn: sqlite3.Connection) -> dict[str, str | int]:
