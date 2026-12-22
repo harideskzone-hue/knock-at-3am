@@ -66,6 +66,15 @@ _ALWAYS_OK = {
 }
 
 
+_LEARNER_TEMP_TRIGGER = """
+CREATE TEMP TRIGGER learner_no_verified_link BEFORE INSERT ON main.case_link
+WHEN NEW.strength = 'verified'
+BEGIN
+    SELECT RAISE(ABORT, 'the learner may not insert a verified link');
+END
+"""
+
+
 def _learner_authorizer(
     action: int, arg1: str | None, arg2: str | None, db: str | None, source: str | None
 ) -> int:
@@ -109,6 +118,10 @@ def connect(path: str | Path, role: Role) -> VizhiConnection:
             raise ConnectionConfigError(f"could not apply required settings: {settings}")
         conn.settings = settings
         if conn.role is Role.LEARNER:
+            # Ruling R9: the learner never inserts a verified link, even with a matching review.
+            # A TEMP trigger lives in this connection only, so it is not in the stored schema,
+            # and the authorizer below stops the learner dropping it.
+            conn.execute(_LEARNER_TEMP_TRIGGER)
             conn.set_authorizer(_learner_authorizer)  # last: it also blocks PRAGMA
     except BaseException:
         conn.close()

@@ -130,11 +130,16 @@ def test_attack_link_in_case_b_cannot_use_a_review_of_case_a(seeded_path: Path, 
     core = connect(seeded_path, Role.CORE)
     make_two_cases(core)
     conn = core if role is Role.CORE else connect(seeded_path, Role.LEARNER)
-    with pytest.raises(sqlite3.DatabaseError, match="same case"):
+    with pytest.raises(sqlite3.DatabaseError, match="same case|learner may not"):
         conn.execute(VERIFY, (2,))  # case-B with a review of case-A
     assert one(core, "SELECT COUNT(*) FROM case_link") == 0
-    conn.execute(VERIFY, (1,))  # case-A with its own review is fine
-    assert one(core, "SELECT COUNT(*) FROM case_link") == 1
+    if role is Role.CORE:
+        conn.execute(VERIFY, (1,))  # case-A with its own review is fine for core
+        assert one(core, "SELECT COUNT(*) FROM case_link") == 1
+    else:  # R9: never for the learner, even for the right case
+        with pytest.raises(sqlite3.DatabaseError, match="learner may not"):
+            conn.execute(VERIFY, (1,))
+        core.execute(VERIFY, (1,))
     # and the link cannot be moved to case-B afterwards
     with pytest.raises(sqlite3.DatabaseError):
         core.execute("UPDATE case_link SET case_id = 2")

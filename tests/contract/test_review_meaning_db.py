@@ -36,18 +36,25 @@ def conn(request: pytest.FixtureRequest, seeded_path: Path) -> Iterator[sqlite3.
     c.close()
 
 
-def test_verified_link_with_a_not_them_review_is_accepted(conn: sqlite3.Connection) -> None:
-    conn.execute(LINK, (1,))  # review 1 is not_them
-    assert conn.execute("SELECT COUNT(*) FROM case_link").fetchone()[0] == 1
+def test_verified_link_with_a_not_them_review_is_accepted_for_core_only(
+    conn: sqlite3.Connection,
+) -> None:
+    if conn.role is Role.LEARNER:  # R9
+        with pytest.raises(sqlite3.DatabaseError, match="learner may not"):
+            conn.execute(LINK, (1,))
+        assert conn.execute("SELECT COUNT(*) FROM case_link").fetchone()[0] == 0
+    else:
+        conn.execute(LINK, (1,))  # review 1 is not_them
+        assert conn.execute("SELECT COUNT(*) FROM case_link").fetchone()[0] == 1
 
 
 @pytest.mark.parametrize("review_id", [2, 3])
 def test_verified_link_with_it_was_them_or_not_sure_is_refused(
     conn: sqlite3.Connection, review_id: int
 ) -> None:
-    with pytest.raises(sqlite3.DatabaseError, match="not_them"):
+    with pytest.raises(sqlite3.DatabaseError, match="not_them|learner may not"):
         conn.execute(LINK, (review_id,))
-    with pytest.raises(sqlite3.DatabaseError, match="not_them"):
+    with pytest.raises(sqlite3.DatabaseError, match="not_them|learner may not"):
         conn.execute(LINK.replace("INSERT", "INSERT OR REPLACE"), (review_id,))
     assert conn.execute("SELECT COUNT(*) FROM case_link").fetchone()[0] == 0
 
