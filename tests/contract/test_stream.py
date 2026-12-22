@@ -17,10 +17,10 @@ from pathlib import Path
 
 import pytest
 import uvicorn
-from server.stream import ChangeNotifier
 
 from server.app import create_app
 from server.ingest import Ingestor
+from server.stream import ChangeNotifier
 from tests.alert_helpers import live, seeded_db
 from tests.e2e.conftest import free_port, wait_until_up
 
