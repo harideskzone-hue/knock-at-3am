@@ -1,5 +1,6 @@
-"""Phase 3 report: PNG screenshots of every screen at 1366x768 and 390 px wide, from a fresh
-database loaded with samples/sample_logins.csv through the real import path.
+"""Phase 3 and 3.1 report: PNG screenshots of every screen at 1366x768 and 390 px wide, and the
+detail page of the aishwarya burst, from a fresh database loaded with
+samples/sample_logins.csv through the real import path.
 
     python tools/screens.py [--out review/phase3_screens]
 """
@@ -65,13 +66,25 @@ def main() -> None:
                     page.goto(base + f"/#/alerts/{first}")
                     page.get_by_test_id("detail").wait_for()
                     shoot(page, args.out, "3_high_alert_detail", size)
+                    page.goto(base + "/#/alerts?user=aishwarya&rule=BURST")
+                    burst = page.get_by_test_id("alert-row").first
+                    burst.wait_for()
+                    if "Istanbul" not in burst.inner_text():
+                        raise SystemExit(f"not the aishwarya burst: {burst.inner_text()}")
+                    page.goto(base + f"/#/alerts/{burst.get_attribute('data-id')}")
+                    page.get_by_test_id("detail").wait_for()
+                    shoot(page, args.out, "6_aishwarya_burst_detail", size)
                     page.goto(base + "/#/import")
                     page.get_by_test_id("import").wait_for()
                     shoot(page, args.out, "4_import", size)
+                    page.close()
+                # Last, at both sizes: sending logins changes the alerts the screens above show.
+                for size, vp in SIZES.items():
+                    page = browser.new_page(viewport=vp)
                     page.goto(base + "/#/add")
                     page.get_by_role("textbox", name="User").fill(f"screen.{size}")
                     page.get_by_label("Time (YYYY-MM-DD HH:MM)").fill("2026-12-20 11:00")
-                    page.get_by_role("button", name="Send 5 failed logins").click()
+                    page.get_by_role("button", name="Send 5 failed logins, then a success").click()
                     page.get_by_test_id("added-alert").first.wait_for()
                     shoot(page, args.out, "5_add_login_after_new_alert", size)
                     page.close()

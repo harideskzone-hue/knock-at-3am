@@ -55,6 +55,7 @@ export function AlertDetail({ id, refresh }: { id: number; refresh: number }) {
       </>
     );
   const a = got.value;
+  const many = a.alerts.length > 1;
   return (
     <article className="detail" data-testid="detail">
       {back}
@@ -62,24 +63,23 @@ export function AlertDetail({ id, refresh }: { id: number; refresh: number }) {
         <LevelTag level={a.level} /> {a.user_name}: {RULE_WORDS[a.rule]}
       </h1>
       <p className="lead" data-testid="current-reason">
-        <Kind kind="calculated" /> {a.reason}
+        <Kind kind="calculated" /> {a.fact}
       </p>
       <section aria-labelledby="why-heading">
         <h2 id="why-heading">Why it is at place {a.position} in the list</h2>
         <ul data-testid="why">
-          {a.reasons.map((r) => (
+          {a.why.map((r) => (
             <li key={r}>
               <Kind kind="calculated" /> {r}
             </li>
           ))}
         </ul>
         <p className="note">
-          {a.order_note} Order version {a.order_version}. Level {a.level} is a fixed rule, not a
-          score.
+          {a.order_note} Level {a.level} comes from a fixed rule, not a score.
         </p>
       </section>
       <section aria-labelledby="facts-heading">
-        <h2 id="facts-heading">What was observed and what was calculated</h2>
+        <h2 id="facts-heading">What was observed</h2>
         <ul className="statements" data-testid="statements">
           {a.statements.map((s) => (
             <li key={s.text}>
@@ -93,32 +93,31 @@ export function AlertDetail({ id, refresh }: { id: number; refresh: number }) {
         <RecordTable records={a.records} tz={a.company_time_zone} testid="records" />
         {a.guessed_by.length > 0 && (
           <>
-            <h3>The successful login after the failures</h3>
+            <h3>
+              {a.guessed_by.length === 1
+                ? "The successful login after the failures"
+                : "The successful logins after the failures"}
+            </h3>
             <RecordTable records={a.guessed_by} tz={a.company_time_zone} testid="guessed" />
           </>
         )}
       </section>
       <section aria-labelledby="limits-heading">
-        <h2 id="limits-heading">Rule limits used</h2>
-        {a.alerts.map((s) => (
-          <dl key={s.id} className="limits" data-testid="limits">
-            {Object.entries(s.params).map(([k, v]) => (
-              <div key={k}>
-                <dt>{k}</dt>
-                <dd>{String(v)}</dd>
-              </div>
-            ))}
-          </dl>
-        ))}
+        <h2 id="limits-heading">Rule limits</h2>
+        <p data-testid="limits">{a.limits_text.join("; ")}</p>
       </section>
       <section aria-labelledby="notes-heading">
         <h2 id="notes-heading">Notes and history</h2>
-        <h3>Reason stored when the alert was first raised</h3>
+        <h3>
+          {many
+            ? "Reasons stored when the alerts were first raised"
+            : "Reason stored when the alert was first raised"}
+        </h3>
         <ul data-testid="original-reasons">
           {a.alerts.map((s) => (
             <li key={s.id}>
-              <Kind kind="calculated" /> Alert #{s.id}, raised{" "}
-              {new Date(s.created_at).toISOString()}: {s.reason}
+              <Kind kind="calculated" /> Alert #{s.id}, raised {s.created_local} company time
+              {s.reason === a.reason ? ", with the same reason as now." : `: ${s.reason}`}
             </li>
           ))}
         </ul>
@@ -147,6 +146,40 @@ export function AlertDetail({ id, refresh }: { id: number; refresh: number }) {
           </ul>
         )}
       </section>
+      <details className="technical" data-testid="technical">
+        <summary>Technical details</summary>
+        <p>
+          Order version {a.order_version}. Company time zone {a.company_time_zone}.
+        </p>
+        {a.alerts.map((s) => (
+          <dl key={s.id} className="limits">
+            <div>
+              <dt>alert</dt>
+              <dd>
+                #{s.id} ({s.alert_key})
+              </dd>
+            </div>
+            <div>
+              <dt>stored reason</dt>
+              <dd>{s.reason}</dd>
+            </div>
+            <div>
+              <dt>raised (company time)</dt>
+              <dd>{s.created_local}</dd>
+            </div>
+            <div>
+              <dt>first record that raised it</dt>
+              <dd>#{s.trigger_event_id}</dd>
+            </div>
+            {Object.entries(s.params).map(([k, v]) => (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd>{String(v)}</dd>
+              </div>
+            ))}
+          </dl>
+        ))}
+      </details>
     </article>
   );
 }

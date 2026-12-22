@@ -330,7 +330,7 @@ def test_axe_finds_nothing_on_every_screen_at_both_sizes(
             expect(page.get_by_test_id(ready).first).to_be_visible()
             if name == "add a login":
                 page.get_by_role("textbox", name="User").fill(f"axe.{size['width']}")
-                page.get_by_role("button", name="Send 5 failed logins").click()
+                page.get_by_role("button", name="Send 5 failed logins", exact=True).click()
                 expect(page.get_by_test_id("new-mark").first).to_be_visible()
             if name == "overview":
                 page.get_by_text("Show these logins as a table").click()

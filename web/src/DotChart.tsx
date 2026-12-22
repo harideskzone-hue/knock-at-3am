@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import type { Dot } from "./api";
+import { type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
+import type { AlertMark, Dot } from "./api";
+import { RULE_WORDS } from "./common";
 import { alertHref } from "./route";
-import { localDate } from "./time";
+import { num } from "./time";
 
 const LEFT = 52;
 const RIGHT = 8;
@@ -12,35 +13,34 @@ const BOTTOM = 34;
 type Geom = { W: number; H: number; PLOT_W: number; PLOT_H: number };
 function geom(width: number): Geom {
   const W = Math.max(300, Math.min(1400, Math.round(width)));
-  const H = W < 600 ? 300 : 330;
+  const H = W < 600 ? 280 : 290;
   return { W, H, PLOT_W: W - LEFT - RIGHT, PLOT_H: H - TOP - BOTTOM };
 }
 export const CANVAS_OVER = 1500; // more dots than this are drawn on a canvas
+export const HIT_R = 8; // a click or pointer this close to an alert dot is on it (chart units)
+const SPREAD = 0.8; // dots use this share of their day's width
 
 const ACCENT = "#b3261e"; // the one strong colour: High only
 const INK = "#1f1f1f";
-const QUIET = "#6e6e6e";
+const LIGHT = "#949494"; // logins in no alert: light, still 3:1 against white
 
 function colour(d: Dot): string {
   if (d.level === "High") return ACCENT;
   if (d.alert_id !== null) return INK;
-  return QUIET;
+  return LIGHT;
 }
 
-type Placed = { d: Dot; x: number; y: number; r: number };
-
-function days(from: number, to: number, tz: string): string[] {
-  const out: string[] = [];
-  for (let t = from + 1; t <= to + 86_400_000; t += 86_400_000) {
-    const day = localDate(Math.min(t, to), tz);
-    if (!out.includes(day)) out.push(day);
-  }
-  return out.slice(-31);
+/** A fixed number in [-0.5, 0.5) from the record id: where its dot sits inside its day.
+ *  Golden-ratio hashing, so neighbouring ids land far apart. The time of day is never moved. */
+export function spread(id: number): number {
+  return (Math.imul(id, 0x9e3779b1) >>> 0) / 2 ** 32 - 0.5;
 }
+
+type Placed = { d: Dot; x: number; y: number; r: number; pos: number };
 
 const yOf = (g: Geom, minute: number) => TOP + (1 - minute / 1440) * g.PLOT_H;
 
-function path(p: Placed): string {
+function path(p: { d: Dot; x: number; y: number; r: number }): string {
   const { x, y: cy, r } = p;
   switch (p.d.kind) {
     case "success":
@@ -55,6 +55,7 @@ function path(p: Placed): string {
 }
 
 const filled = (d: Dot) => d.kind === "alert_success" || d.kind === "alert_failure";
+const round1 = (v: number) => Math.round(v * 10) / 10;
 
 function Axes({ dayList, g }: { dayList: string[]; g: Geom }) {
   const { W, H, PLOT_W } = g;
@@ -64,8 +65,11 @@ function Axes({ dayList, g }: { dayList: string[]; g: Geom }) {
   return (
     <g>
       <rect x={LEFT} y={y(240)} width={PLOT_W} height={y(60) - y(240)} className="night-band" />
-      <text x={LEFT - 6} y={y(150) + 4} textAnchor="end" className="night-label">
-        1–4
+      <text x={LEFT - 6} y={y(150) - 2} textAnchor="end" className="night-label">
+        <tspan x={LEFT - 6}>1 to 4 </tspan>
+        <tspan x={LEFT - 6} dy="11">
+          a.m.
+        </tspan>
       </text>
       {[0, 6, 12, 18, 24].map((h) => (
         <g key={h}>
@@ -95,22 +99,22 @@ function Axes({ dayList, g }: { dayList: string[]; g: Geom }) {
   );
 }
 
+type Tip = { p: Placed; left: number; top: number };
+
 export function DotChart({
   dots,
-  from,
-  to,
-  tz,
+  days,
+  marks,
   onOpen,
 }: {
   dots: Dot[];
-  from: number;
-  to: number;
-  tz: string;
+  days: string[];
+  marks: AlertMark[];
   onOpen: (id: number) => void;
 }) {
-  const dayList = useMemo(() => days(from, to, tz), [from, to, tz]);
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(900);
+  const [tip, setTip] = useState<Tip | null>(null);
   useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -122,65 +126,103 @@ export function DotChart({
   }, []);
   const g = useMemo(() => geom(width), [width]);
   const { W, H } = g;
+  const byId = useMemo(() => new Map(marks.map((m) => [m.id, m])), [marks]);
   const placed = useMemo<Placed[]>(() => {
-    const col = g.PLOT_W / Math.max(1, dayList.length);
-    const index = new Map(dayList.map((d, i) => [d, i]));
-    const out = dots.map((d) => ({
-      d,
-      x: LEFT + ((index.get(d.day) ?? 0) + 0.5) * col,
-      y: yOf(g, d.minute),
-      r: Math.min(6, 2.2 + Math.log2(d.count)),
-    }));
-    // alert records on top
-    return out.sort((a, b) => Number(a.d.alert_id !== null) - Number(b.d.alert_id !== null));
-  }, [dots, dayList, g]);
+    const col = g.PLOT_W / Math.max(1, days.length);
+    const index = new Map(days.map((d, i) => [d, i]));
+    const out = dots.map((d) => {
+      const inAlert = d.alert_id !== null;
+      const grow = Math.log2(Math.max(1, d.count));
+      return {
+        d,
+        x: LEFT + ((index.get(d.day) ?? 0) + 0.5 + SPREAD * spread(d.id)) * col,
+        y: yOf(g, d.minute),
+        r: inAlert ? Math.min(6, 3.4 + grow) : Math.min(5, 1.6 + grow),
+        pos: inAlert ? (byId.get(d.alert_id ?? 0)?.position ?? 1e9) : Number.POSITIVE_INFINITY,
+      };
+    });
+    // normal logins first, then alert dots, the worst placed drawn last (on top)
+    return out.sort((a, b) => b.pos - a.pos);
+  }, [dots, days, g, byId]);
   const onCanvas = dots.length > CANVAS_OVER;
+  const k = width / W; // chart units to CSS pixels
 
-  const pick = (px: number, py: number) => {
+  /** The alert dot under a point (chart units): of several, the worst placed. */
+  const pick = (px: number, py: number): Placed | null => {
     let best: Placed | null = null;
-    let dist = 64;
     for (const p of placed) {
       if (p.d.alert_id === null) continue;
-      const dd = (p.x - px) ** 2 + (p.y - py) ** 2;
-      if (dd <= dist) {
-        dist = dd;
-        best = p;
-      }
+      if ((p.x - px) ** 2 + (p.y - py) ** 2 > HIT_R ** 2) continue;
+      if (best === null || p.pos < best.pos) best = p;
     }
-    if (best?.d.alert_id) onOpen(best.d.alert_id);
+    return best;
   };
+  const at = (e: MouseEvent<Element>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    return {
+      x: ((e.clientX - r.left) / r.width) * W,
+      y: ((e.clientY - r.top) / r.height) * H,
+      left: e.clientX - r.left,
+      top: e.clientY - r.top,
+    };
+  };
+  const handlers = {
+    onClick: (e: MouseEvent<Element>) => {
+      const q = at(e);
+      const p = pick(q.x, q.y);
+      if (p?.d.alert_id) onOpen(p.d.alert_id);
+    },
+    onMouseMove: (e: MouseEvent<Element>) => {
+      const q = at(e);
+      const p = pick(q.x, q.y);
+      setTip(p ? { p, left: q.left, top: q.top } : null);
+    },
+    onMouseLeave: () => setTip(null),
+    style: { cursor: tip ? "pointer" : "default" },
+  };
+  const tipMark = tip ? byId.get(tip.p.d.alert_id ?? 0) : undefined;
 
   return (
     <figure className="chart" data-testid="chart" data-mode={onCanvas ? "canvas" : "svg"}>
-      <div ref={box}>
+      <div ref={box} className="chart-box">
         {onCanvas ? (
-          <CanvasDots placed={placed} dayList={dayList} onPick={pick} g={g} />
+          <CanvasDots
+            placed={placed}
+            dayList={days}
+            g={g}
+            hits={JSON.stringify(
+              placed
+                .filter((p) => p.d.alert_id !== null)
+                .map((p) => [p.d.alert_id, round1(p.x * k), round1(p.y * k)]),
+            )}
+            hitRadius={round1(HIT_R * k)}
+            width={width}
+            handlers={handlers}
+          />
         ) : (
-          // biome-ignore lint/a11y/useKeyWithClickEvents: a mouse shortcut only; keyboard users reach every alert through the table under the chart and the "Read these first" list
+          // Clicks are a mouse shortcut only: keyboard users reach every alert through the
+          // table under the chart and the "Read these first" list.
           <svg
             viewBox={`0 0 ${W} ${H}`}
             role="img"
             aria-labelledby="chart-title chart-caption"
             className="dots"
-            onClick={(e) => {
-              const box = e.currentTarget.getBoundingClientRect();
-              pick(
-                ((e.clientX - box.left) / box.width) * W,
-                ((e.clientY - box.top) / box.height) * H,
-              );
-            }}
+            {...handlers}
           >
-            <title id="chart-title">Logins by day and hour of day</title>
-            <Axes dayList={dayList} g={g} />
+            <title id="chart-title">Logins by day and time of day</title>
+            <Axes dayList={days} g={g} />
             <g>
-              {placed.map((p, i) => (
+              {placed.map((p) => (
                 <path
-                  // biome-ignore lint/suspicious/noArrayIndexKey: dots have no identity of their own
-                  key={i}
+                  key={p.d.id}
                   d={path(p)}
                   fill={filled(p.d) ? colour(p.d) : "none"}
                   stroke={colour(p.d)}
-                  strokeWidth={filled(p.d) ? 0.6 : 1.2}
+                  strokeWidth={filled(p.d) ? 0.6 : 1}
+                  data-id={p.d.id}
+                  data-x={round1(p.x)}
+                  data-y={round1(p.y)}
+                  data-r={p.r}
                   data-alert={p.d.alert_id ?? undefined}
                   className={p.d.alert_id !== null ? "alert-dot" : undefined}
                 />
@@ -188,12 +230,30 @@ export function DotChart({
             </g>
           </svg>
         )}
+        {tip && tipMark && (
+          <div
+            className="dot-tip"
+            data-testid="dot-tip"
+            aria-hidden="true"
+            style={
+              // stays inside the chart: right of the pointer on the left half, left of it after
+              tip.left < width / 2
+                ? { left: tip.left + 12, top: Math.max(0, tip.top - 30) }
+                : { right: width - tip.left + 12, top: Math.max(0, tip.top - 30) }
+            }
+          >
+            {tipMark.level} · {tipMark.user_name} · {RULE_WORDS[tipMark.rule]}, place{" "}
+            {tipMark.position}. Click to open.
+          </div>
+        )}
       </div>
       <figcaption id="chart-caption">
-        Every login in the window as a dot: day across, hour of day up. {dots.length} dot
+        Each login is a dot: day across, time of day up. Inside its day a dot is moved sideways
+        only, so dots do not hide each other; its height is its exact time. {num(dots.length)} dot
         {dots.length === 1 ? "" : "s"}
-        {onCanvas ? `, drawn on a canvas because there are more than ${CANVAS_OVER}` : ""}. Click a
-        filled dot to open its alert, or use the table below.
+        {onCanvas ? `, drawn on a canvas because there are more than ${num(CANVAS_OVER)}` : ""}.
+        Point at a filled dot to see its alert and click to open it (where alert dots overlap, the
+        worst placed opens), or use the table below.
       </figcaption>
       <Legend />
     </figure>
@@ -203,13 +263,24 @@ export function DotChart({
 function CanvasDots({
   placed,
   dayList,
-  onPick,
   g,
+  hits,
+  hitRadius,
+  width,
+  handlers,
 }: {
   placed: Placed[];
   dayList: string[];
-  onPick: (x: number, y: number) => void;
   g: Geom;
+  hits: string;
+  hitRadius: number;
+  width: number;
+  handlers: {
+    onClick: (e: MouseEvent<Element>) => void;
+    onMouseMove: (e: MouseEvent<Element>) => void;
+    onMouseLeave: () => void;
+    style: { cursor: string };
+  };
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const { W, H } = g;
@@ -229,7 +300,7 @@ function CanvasDots({
         ctx.fill(shape);
       } else {
         ctx.strokeStyle = colour(p.d);
-        ctx.lineWidth = 1.1;
+        ctx.lineWidth = 1;
         ctx.stroke(shape);
       }
     }
@@ -244,13 +315,10 @@ function CanvasDots({
         className="dots over"
         role="img"
         aria-labelledby="chart-caption"
-        onClick={(e) => {
-          const box = e.currentTarget.getBoundingClientRect();
-          onPick(
-            ((e.clientX - box.left) / box.width) * W,
-            ((e.clientY - box.top) / box.height) * H,
-          );
-        }}
+        data-hits={hits}
+        data-hit-radius={hitRadius}
+        data-width={width}
+        {...handlers}
       />
     </div>
   );
@@ -285,7 +353,7 @@ function Legend() {
         <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
           <rect x="1" y="4" width="14" height="8" className="night-band" />
         </svg>{" "}
-        Shaded band, labelled 1–4: 1–4 a.m. company time, when the night rule applies
+        Shaded band: 1 to 4 a.m. company time, when the night rule applies
       </li>
     </ul>
   );

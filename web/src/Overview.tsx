@@ -4,8 +4,13 @@ import { LevelTag, Loading, NewMark, Problem, RULE_WORDS } from "./common";
 import { DotChart, DotTable } from "./DotChart";
 import { noteNewest } from "./live";
 import { alertHref } from "./route";
+import { dayRange, num, plural } from "./time";
 
-const DAY = 86_400_000;
+const RULE_SHORT: Record<string, string> = {
+  BURST: "bursts",
+  TWO_CITY: "two cities",
+  NIGHT: "night",
+};
 
 export function Overview({ refresh }: { refresh: number }) {
   const [end, setEnd] = useState<number | null>(null);
@@ -38,125 +43,133 @@ export function Overview({ refresh }: { refresh: number }) {
     return <Problem message={got.message} busy={got.busy} retry={() => setTries((n) => n + 1)} />;
   const o = got.value;
   const empty = o.records === 0;
-  const windowTo = o.dots.window_to;
-  const isLatest = end === null || (o.last_ts !== null && windowTo >= o.last_ts);
+  const d = o.dots;
+  const shown = d.days.length;
+  const outside = [
+    d.before > 0 ? plural(d.before, "earlier login") : "",
+    d.after > 0 ? plural(d.after, "later login") : "",
+  ].filter(Boolean);
 
   return (
     <div className="overview">
-      <h1 className="sentence" data-testid="sentence">
-        {o.sentence}
-      </h1>
-      {empty ? (
-        <p className="state" data-testid="empty">
-          No logins yet. <a href="#/import">Import a file</a> or <a href="#/add">add a login</a>.
+      <div className="headline">
+        <h1 className="sentence" data-testid="sentence">
+          {o.sentence}
+        </h1>
+        {empty ? (
+          <p className="state" data-testid="empty">
+            No logins yet. <a href="#/import">Import a file</a> or <a href="#/add">add a login</a>.
+          </p>
+        ) : null}
+      </div>
+      <aside className="worst" aria-labelledby="worst-heading" data-testid="worst">
+        <h2 id="worst-heading">Read these first</h2>
+        {o.worst.length === 0 ? (
+          <p>No alerts.</p>
+        ) : (
+          <ol>
+            {o.worst.map((w) => (
+              <li key={w.id}>
+                <a href={alertHref(w.id)} data-testid="worst-link">
+                  <span className="who">
+                    <LevelTag level={w.level} /> <strong>{w.user_name}</strong>{" "}
+                    <NewMark id={w.id} />
+                  </span>
+                  <span className="reason" data-testid="fact">
+                    {w.fact}
+                  </span>
+                  <span className="muted">
+                    {RULE_WORDS[w.rule]} · {w.last_local}
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ol>
+        )}
+        <p className="worst-foot">
+          <a href="#/alerts">All {plural(o.alerts.total, "alert")}</a>
+          <span className="muted">{o.order_note}</span>
         </p>
-      ) : null}
-      <dl className="facts" data-testid="facts">
-        <div>
-          <dt>Records read</dt>
-          <dd data-testid="records">{o.records.toLocaleString("en-IN")}</dd>
-        </div>
-        <div>
-          <dt>Rejected rows</dt>
-          <dd>{o.rejected_rows.toLocaleString("en-IN")}</dd>
-        </div>
-        <div>
-          <dt>Unknown cities</dt>
-          <dd>
-            {o.distance_not_checked.toLocaleString("en-IN")}{" "}
-            <span className="muted">distance not checked</span>
-          </dd>
-        </div>
-        {(["High", "Medium", "Low"] as Level[]).map((lv) => (
-          <div key={lv}>
-            <dt>
-              <LevelTag level={lv} /> alerts
-            </dt>
-            <dd>
+      </aside>
+      <section className="numbers" aria-label="Numbers">
+        <ul className="level-counts" data-testid="level-counts">
+          {(["High", "Medium", "Low"] as Level[]).map((lv) => (
+            <li key={lv}>
               <a href={`#/alerts?level=${lv}`} data-testid={`count-${lv}`}>
-                {o.alerts.by_level[lv] ?? 0}
+                <LevelTag level={lv} /> <span className="n">{num(o.alerts.by_level[lv] ?? 0)}</span>
               </a>
-            </dd>
-          </div>
-        ))}
-        {Object.entries(o.alerts.by_rule).map(([rule, n]) => (
-          <div key={rule}>
-            <dt>{RULE_WORDS[rule]}</dt>
-            <dd>
-              <a href={`#/alerts?rule=${rule}`}>{n}</a>
-            </dd>
-          </div>
-        ))}
-        <div>
-          <dt>Dates</dt>
-          <dd>
-            {o.first_ts !== null && o.last_ts !== null
-              ? `${new Date(o.first_ts).toISOString().slice(0, 10)} to ${new Date(o.last_ts).toISOString().slice(0, 10)} (UTC)`
-              : "none"}
-          </dd>
-        </div>
-      </dl>
-      <p className="note">{o.order_note}</p>
+            </li>
+          ))}
+          {Object.entries(o.alerts.by_rule).map(([rule, n]) => (
+            <li key={rule} className="rule-count">
+              <a href={`#/alerts?rule=${rule}`} title={RULE_WORDS[rule]}>
+                {num(n)} {RULE_SHORT[rule] ?? rule}
+              </a>
+            </li>
+          ))}
+        </ul>
+        <p className="small-facts" data-testid="small-facts">
+          <span data-testid="records">{plural(o.records, "record")}</span> ·{" "}
+          {plural(o.rejected_rows, "rejected row")} ·{" "}
+          {o.distance_not_checked === 1
+            ? "1 unknown city"
+            : `${num(o.distance_not_checked)} unknown cities`}{" "}
+          (distance not checked) ·{" "}
+          <span data-testid="dates">
+            {o.first_day !== null && o.last_day !== null
+              ? dayRange(o.first_day, o.last_day)
+              : "no dates"}
+          </span>
+        </p>
+      </section>
       {!empty && (
-        <div className="overview-body">
-          <section className="chart-panel" aria-labelledby="chart-heading">
-            <h2 id="chart-heading">Every login, latest 30 days of the data shown</h2>
+        <section className="chart-panel" aria-labelledby="chart-heading">
+          <div className="chart-head">
+            <h2 id="chart-heading">
+              Every login, {dayRange(d.days[0] ?? "", d.days[shown - 1] ?? "")} ({shown} days,
+              company time)
+            </h2>
             <div className="controls">
               <button
                 type="button"
-                onClick={() => setEnd(windowTo - 30 * DAY)}
-                disabled={o.dots.earlier_end === null}
+                onClick={() => setEnd(d.earlier_end)}
+                disabled={d.earlier_end === null}
               >
-                Earlier 30 days
+                Earlier {shown} days
               </button>
-              <button type="button" onClick={() => setEnd(windowTo + 30 * DAY)} disabled={isLatest}>
-                Later 30 days
+              <button
+                type="button"
+                onClick={() => setEnd(d.later_end)}
+                disabled={d.later_end === null}
+              >
+                Later {shown} days
               </button>
               <button type="button" onClick={() => setEnd(null)} disabled={end === null}>
                 Latest
               </button>
             </div>
-            {o.dots.combined && (
-              <p className="note" data-testid="combined-note">
-                {o.dots.combined_note}
-              </p>
-            )}
-            <DotChart
-              dots={o.dots.items}
-              from={o.dots.window_from}
-              to={o.dots.window_to}
-              tz={o.company_time_zone}
-              onOpen={(id) => {
-                window.location.hash = alertHref(id);
-              }}
-            />
-            <DotTable dots={o.dots.items} tz={o.company_time_zone} />
-          </section>
-          <aside className="worst" aria-labelledby="worst-heading">
-            <h2 id="worst-heading">Read these first</h2>
-            {o.worst.length === 0 ? (
-              <p>No alerts.</p>
-            ) : (
-              <ol data-testid="worst">
-                {o.worst.map((w) => (
-                  <li key={w.id}>
-                    <a href={alertHref(w.id)} data-testid="worst-link">
-                      <LevelTag level={w.level} /> <strong>{w.user_name}</strong>{" "}
-                      <NewMark id={w.id} />
-                      <span className="reason">{w.reason}</span>
-                      <span className="muted">
-                        {RULE_WORDS[w.rule]} · {w.last_local}
-                      </span>
-                    </a>
-                  </li>
-                ))}
-              </ol>
-            )}
-            <p>
-              <a href="#/alerts">All {o.alerts.total} alerts</a>
+          </div>
+          {outside.length > 0 && (
+            <p className="note" data-testid="outside">
+              {outside.join(" and ")} {d.before + d.after === 1 ? "is" : "are"} outside these{" "}
+              {shown} days.
             </p>
-          </aside>
-        </div>
+          )}
+          {d.combined && (
+            <p className="note" data-testid="combined-note">
+              {d.combined_note}
+            </p>
+          )}
+          <DotChart
+            dots={d.items}
+            days={d.days}
+            marks={d.alerts}
+            onOpen={(id) => {
+              window.location.hash = alertHref(id);
+            }}
+          />
+          <DotTable dots={d.items} tz={o.company_time_zone} />
+        </section>
       )}
     </div>
   );

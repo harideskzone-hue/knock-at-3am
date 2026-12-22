@@ -228,7 +228,7 @@ function Results({
                 </td>
                 <td data-label="Time">{a.last_local}</td>
                 <td data-label="Reason" data-testid="alert-reason">
-                  {a.reason}
+                  {a.fact}
                 </td>
                 <td data-label="Rule">{RULE_WORDS[a.rule]}</td>
               </tr>

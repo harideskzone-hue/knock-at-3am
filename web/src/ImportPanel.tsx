@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   type EventPage,
+  type ImportList,
   type ImportResult,
-  type ImportSummary,
   loadEvents,
   loadImports,
   loadRejected,
@@ -26,11 +26,11 @@ export function ImportPanel({ onStored }: { onStored?: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [choice, setChoice] = useState<OverlapChoice | null>(null);
   const [shown, setShown] = useState<Shown | null>(null);
-  const [past, setPast] = useState<ImportSummary[] | null>(null);
+  const [past, setPast] = useState<ImportList | null>(null);
 
   const refreshPast = useCallback(async () => {
     const r = await loadImports();
-    setPast(r.ok ? r.value.items : null);
+    setPast(r.ok ? r.value : null);
   }, []);
 
   useEffect(() => {
@@ -69,7 +69,6 @@ export function ImportPanel({ onStored }: { onStored?: () => void }) {
 
   return (
     <section data-testid="import" aria-labelledby="import-heading">
-      <h2 id="import-heading">Import logins</h2>
       <p className="note">
         Choose a CSV file with user, time, city and success columns. Nothing is stored until you
         press Import.
@@ -107,7 +106,8 @@ export function ImportPanel({ onStored }: { onStored?: () => void }) {
         <div role="alert" data-testid="overlap-choice">
           <p className="bad">Nothing was stored yet: you need to decide</p>
           <p>
-            <span data-testid="choice-skipped">{choice.rows_skipped}</span> row(s) in this file look
+            <span data-testid="choice-skipped">{choice.rows_skipped}</span>{" "}
+            {choice.rows_skipped === 1 ? "row in this file looks" : "rows in this file look"}{" "}
             exactly like records already stored, and{" "}
             <span data-testid="choice-failed">{choice.rows_skipped_failed}</span> of them are failed
             logins. If this file overlaps an earlier export, they are copies and should be skipped.
@@ -131,18 +131,32 @@ export function ImportPanel({ onStored }: { onStored?: () => void }) {
         </div>
       )}
       {shown && <Results shown={shown} />}
-      <h3>Earlier imports</h3>
+      <h2>Earlier imports</h2>
       {past === null && <p>No import list available.</p>}
-      {past?.length === 0 && <p data-testid="no-imports">Nothing has been imported yet.</p>}
-      {past && past.length > 0 && (
-        <ul data-testid="past-imports">
-          {past.map((p) => (
-            <li key={p.id}>
-              #{p.id} <span>{p.file_name}</span>: {p.rows_ok} accepted, {p.rows_bad} rejected,{" "}
-              {p.rows_skipped} skipped, {p.unknown_city} unknown city
-            </li>
-          ))}
-        </ul>
+      {past?.total === 0 && <p data-testid="no-imports">No file has been imported yet.</p>}
+      {past && past.total > 0 && (
+        <>
+          <ul data-testid="past-imports">
+            {past.items.map((p) => (
+              <li key={p.id}>
+                #{p.id} <span>{p.file_name}</span>: {p.rows_ok} accepted, {p.rows_bad} rejected,{" "}
+                {p.rows_skipped} skipped, {p.unknown_city} with an unknown city
+              </li>
+            ))}
+          </ul>
+          {past.total > past.items.length && (
+            <p className="muted">
+              The newest {past.items.length} of {past.total} files.
+            </p>
+          )}
+        </>
+      )}
+      {past && past.live.requests > 0 && (
+        <p data-testid="live-line">
+          Live logins: {past.live.records === 1 ? "1 record" : `${past.live.records} records`} sent
+          in {past.live.requests === 1 ? "1 request" : `${past.live.requests} requests`} (not files,
+          so not listed above).
+        </p>
       )}
     </section>
   );
@@ -177,9 +191,11 @@ function Results({ shown }: { shown: Shown }) {
       ))}
       {result.rows_skipped > 0 && (
         <p role="note" className="bad" data-testid="skipped-warning">
-          {result.rows_skipped} row(s) were skipped because they look identical to records already
-          stored. If they are separate events (for example, failed logins in the same minute), run
-          the import again with the keep-all box ticked.
+          {result.rows_skipped === 1
+            ? "1 row was skipped because it looks"
+            : `${result.rows_skipped} rows were skipped because they look`}{" "}
+          identical to records already stored. If they are separate events (for example, failed
+          logins in the same minute), run the import again with the keep-all box ticked.
         </p>
       )}
       {rejected && rejected.items.length > 0 && (

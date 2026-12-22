@@ -3,7 +3,7 @@ import type { components } from "./api/schema";
 // Shapes come from the server's schema (generated), never handwritten.
 type Schemas = components["schemas"];
 export type ImportResult = Schemas["ImportResult"];
-export type ImportSummary = Schemas["ImportSummary"];
+export type ImportList = Schemas["ImportList"];
 export type RejectedPage = Schemas["RejectedPage"];
 export type EventPage = Schemas["EventPage"];
 
@@ -66,4 +66,4 @@ export function sendImport(
 export const loadRejected = (id: number) =>
   call<RejectedPage>(`/api/imports/${id}/rejected?limit=200`);
 export const loadEvents = (id: number) => call<EventPage>(`/api/imports/${id}/events?limit=20`);
-export const loadImports = () => call<Schemas["ImportList"]>("/api/imports?limit=20");
+export const loadImports = () => call<ImportList>("/api/imports?limit=20");

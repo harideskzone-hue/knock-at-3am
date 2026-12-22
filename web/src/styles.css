@@ -219,43 +219,75 @@ button:disabled {
   font-size: 0.85rem;
 }
 
-/* ---- overview ---------------------------------------------------------------------------- */
+/* ---- overview ----------------------------------------------------------------------------
+   Wide: headline, numbers and chart on the left, "Read these first" on the right, all on one
+   1366x768 screen. Narrow: headline, then "Read these first", then numbers, then the chart. */
+.overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 23rem;
+  grid-template-rows: auto auto 1fr;
+  grid-template-areas:
+    "headline worst"
+    "numbers worst"
+    "chart worst";
+  gap: 0.5rem 1rem;
+  align-items: start;
+}
+.headline {
+  grid-area: headline;
+}
+.overview .worst {
+  grid-area: worst;
+}
+.numbers {
+  grid-area: numbers;
+}
+.overview .chart-panel {
+  grid-area: chart;
+}
 .sentence {
   font-size: 1.3rem;
   font-weight: 650;
+  margin: 0;
   overflow-wrap: anywhere;
 }
-.facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
-  gap: 0.4rem;
-  margin: 0 0 0.5rem;
-}
-.facts > div {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 0.375rem;
-  padding: 0.3rem 0.6rem;
-}
-.facts dt {
-  font-size: 0.8rem;
-  color: var(--muted);
-}
-.facts dd {
+.level-counts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  list-style: none;
   margin: 0;
-  font-size: 1.15rem;
-  font-weight: 650;
+  padding: 0;
+}
+.level-counts a {
+  text-decoration: none;
+  color: var(--ink);
+}
+.level-counts .n {
+  font-size: 1.2rem;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-.facts dd .muted {
-  font-size: 0.75rem;
-  font-weight: 400;
+.level-counts .rule-count a {
+  color: #1f3f8f;
+  text-decoration: underline;
+  font-size: 0.88rem;
 }
-.overview-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 20rem;
-  gap: 1rem;
-  align-items: start;
+.small-facts {
+  margin: 0.15rem 0 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}
+.chart-head h2 {
+  margin: 0 0 0.3rem;
 }
 .chart-panel,
 .worst,
@@ -273,7 +305,26 @@ button:disabled {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
-  margin-bottom: 0.4rem;
+  margin-bottom: 0.3rem;
+}
+.chart-panel .note {
+  margin: 0 0 0.2rem;
+  font-size: 0.85rem;
+}
+.chart-box {
+  position: relative;
+}
+.dot-tip {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  max-width: 18rem;
+  padding: 0.1rem 0.4rem;
+  font-size: 0.8rem;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--ink);
+  border-radius: 0.25rem;
 }
 .chart {
   margin: 0;
@@ -291,10 +342,6 @@ button:disabled {
   inset: 0;
   width: 100%;
   height: 100%;
-  cursor: pointer;
-}
-.alert-dot {
-  cursor: pointer;
 }
 .night-band {
   fill: #e9ebf0;
@@ -333,7 +380,18 @@ figcaption {
   padding-left: 1.4rem;
 }
 .worst li {
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.45rem;
+}
+.worst .who {
+  display: block;
+}
+.worst-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1rem;
+  margin: 0.3rem 0 0;
+  font-size: 0.85rem;
 }
 .worst a {
   display: block;
@@ -459,6 +517,16 @@ thead th {
 .detail ul {
   padding-left: 1.1rem;
 }
+.technical {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+  padding: 0.4rem 0.8rem;
+}
+.technical summary {
+  cursor: pointer;
+  font-weight: 600;
+}
 .limits {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
@@ -496,8 +564,21 @@ thead th {
   border: 1px solid var(--line);
   border-radius: 0.3rem;
 }
-.add-form .buttons {
+.add-form .send-one,
+.add-form .send-many {
   grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem 1rem;
+  border-top: 1px solid var(--line);
+  padding-top: 0.5rem;
+}
+.add-form .send-many p {
+  margin: 0;
+  flex: 1 1 100%;
+}
+.add-form .buttons {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
@@ -539,8 +620,14 @@ footer {
 
 /* ---- narrow screens: no sideways scrolling ----------------------------------------------- */
 @media (max-width: 900px) {
-  .overview-body {
+  .overview {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    grid-template-areas:
+      "headline"
+      "worst"
+      "numbers"
+      "chart";
   }
 }
 @media (max-width: 700px) {
@@ -643,5 +730,21 @@ footer {
   table.alerts td[data-label="Rule"] {
     color: var(--muted);
     font-size: 0.85rem;
+  }
+}
+
+/* Narrow record list: time, city and result share the first line of each card. */
+@media (max-width: 700px) {
+  table.records td[data-label="Time"],
+  table.records td[data-label="City"],
+  table.records td[data-label="Result"] {
+    display: inline-block;
+    width: auto;
+    padding-right: 0.2rem;
+  }
+  table.records td[data-label="Time"]::before,
+  table.records td[data-label="City"]::before,
+  table.records td[data-label="Result"]::before {
+    content: none;
   }
 }

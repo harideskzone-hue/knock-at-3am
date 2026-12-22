@@ -66,7 +66,7 @@ export function App() {
         {route.name === "alert" && <AlertDetail id={route.id} refresh={refresh} />}
         {route.name === "import" && (
           <div className="import-screen">
-            <h1>Import</h1>
+            <h1 id="import-heading">Import logins</h1>
             <ImportPanel />
           </div>
         )}

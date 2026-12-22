@@ -7,6 +7,7 @@ export type AlertItem = S["AlertItem"];
 export type AlertDetail = S["AlertDetail"];
 export type Overview = S["Overview"];
 export type Dot = S["Dot"];
+export type AlertMark = S["AlertMark"];
 export type LiveResult = S["LiveResult"];
 export type Level = AlertItem["level"];
 export type RuleName = AlertItem["rule"];

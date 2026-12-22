@@ -53,8 +53,8 @@ def test_the_night_band_is_shaded_and_labelled_and_shapes_differ(
     page.goto(server.url + "/#/")
     chart = page.get_by_test_id("chart")
     expect(chart.locator("rect.night-band").first).to_be_attached()
-    expect(chart.locator("text.night-label")).to_have_text("1–4")
-    expect(chart).to_contain_text("1–4 a.m. company time, when the night rule applies")
+    expect(chart.locator("text.night-label")).to_have_text("1 to 4 a.m.")
+    expect(chart).to_contain_text("1 to 4 a.m. company time, when the night rule applies")
     # failures are crosses (stroked, unfilled); alert records are filled shapes
     fills = page.locator("svg.dots path").evaluate_all(
         "els => els.map(e => [e.getAttribute('fill'), e.dataset.alert ?? null])"

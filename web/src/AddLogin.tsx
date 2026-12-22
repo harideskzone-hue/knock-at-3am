@@ -3,7 +3,7 @@ import { type AlertList, call, type LiveResult, postEvents, type Result } from "
 import { LevelTag, NewMark, Problem, RULE_WORDS } from "./common";
 import { noteNewest } from "./live";
 import { alertHref } from "./route";
-import { nowLocal } from "./time";
+import { nowLocal, plural } from "./time";
 
 const TZ = "Asia/Kolkata";
 
@@ -24,6 +24,9 @@ export function AddLogin({ refresh }: { refresh: number }) {
   const [out, setOut] = useState<Result<LiveResult> | null>(null);
 
   useEffect(() => setTime(nowLocal(TZ)), []);
+
+  const failures = () =>
+    [0, 1, 2, 3, 4].map((i) => ({ user, city, time: plusMinutes(time, i), success: false }));
 
   async function send(items: unknown[]) {
     setBusy(true);
@@ -88,35 +91,49 @@ export function AddLogin({ refresh }: { refresh: number }) {
             pattern="\d{4}-\d{2}-\d{2} \d{2}:\d{2}"
           />
         </label>
-        <fieldset>
-          <legend>Result</legend>
-          <label className="inline">
-            <input type="radio" name="ok" checked={ok} onChange={() => setOk(true)} /> Succeeded
-          </label>
-          <label className="inline">
-            <input type="radio" name="ok" checked={!ok} onChange={() => setOk(false)} /> Failed
-          </label>
-        </fieldset>
-        <div className="buttons">
+        <div className="send-one">
+          <fieldset>
+            <legend>Result, for “Send login” only</legend>
+            <label className="inline">
+              <input type="radio" name="ok" checked={ok} onChange={() => setOk(true)} /> Succeeded
+            </label>
+            <label className="inline">
+              <input type="radio" name="ok" checked={!ok} onChange={() => setOk(false)} /> Failed
+            </label>
+          </fieldset>
           <button type="submit" disabled={busy}>
             Send login
           </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() =>
-              void send(
-                [0, 1, 2, 3, 4].map((i) => ({
-                  user,
-                  city,
-                  time: plusMinutes(time, i),
-                  success: false,
-                })),
-              )
-            }
-          >
-            Send 5 failed logins
-          </button>
+        </div>
+        <div className="send-many">
+          <p className="note" id="burst-help" data-testid="burst-help">
+            “Send 5 failed logins” sends five failed logins, one minute apart, starting at the time
+            above. “Send 5 failed logins, then a success” also sends a successful login one minute
+            after the fifth failure.
+          </p>
+          <div className="buttons">
+            <button
+              type="button"
+              disabled={busy}
+              aria-describedby="burst-help"
+              onClick={() => void send(failures())}
+            >
+              Send 5 failed logins
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              aria-describedby="burst-help"
+              onClick={() =>
+                void send([
+                  ...failures(),
+                  { user, city, time: plusMinutes(time, 5), success: true },
+                ])
+              }
+            >
+              Send 5 failed logins, then a success
+            </button>
+          </div>
         </div>
       </form>
       <div aria-live="polite" data-testid="add-result">
@@ -125,7 +142,7 @@ export function AddLogin({ refresh }: { refresh: number }) {
         {out?.ok && (
           <div className="sent">
             <p className="good">
-              Stored {out.value.events.filter((e) => !e.duplicate).length} record(s)
+              Stored {plural(out.value.events.filter((e) => !e.duplicate).length, "record")}
               {out.value.events.some((e) => e.duplicate)
                 ? `, ${out.value.events.filter((e) => e.duplicate).length} already stored`
                 : ""}
@@ -186,7 +203,7 @@ function Newest({ refresh, user }: { refresh: number; user: string }) {
               <span className="muted">
                 {RULE_WORDS[a.rule]} · {a.last_local}
               </span>
-              <span className="reason">{a.reason}</span>
+              <span className="reason">{a.fact}</span>
             </li>
           ))}
         </ul>
