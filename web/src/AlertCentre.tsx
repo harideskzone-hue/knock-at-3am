@@ -20,6 +20,14 @@ export function AlertCentre({ params, version }: { params: URLSearchParams; vers
   const page = Math.max(1, Number(params.get("page") ?? "1") || 1);
   const key = params.toString();
 
+  // A different question shows "Loading" instead of the last answer; a live refresh does not.
+  useEffect(() => {
+    void key;
+    void page;
+    void tries;
+    setGot(null);
+  }, [key, page, tries]);
+
   useEffect(() => {
     void version;
     void tries;

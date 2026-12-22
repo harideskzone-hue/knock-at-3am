@@ -5,7 +5,9 @@ Everything here uses made-up data and runs on one laptop with no cloud, paid API
 
     make setup   install Python 3.12 + Node dependencies and the test browser (needs network once)
     make dev     working on the page: API on :8765, Vite dev server on :5173 (not for demos)
-    make demo    DEMOS: the built page served by the Python server under the strict CSP, :8765
+    make demo    DEMOS: the built page served by the Python server under the strict CSP, :8765.
+                 Uses data/demo.db; if it is empty, loads samples/sample_logins.csv first.
+    make demo-reset   delete data/demo.db (only that file; refuses any other path)
     make test    build the web page, then run all tests
     make check   format, lint, types, generated-types check, build, tests
     make gen     regenerate the TypeScript API types from the server schema
@@ -46,3 +48,21 @@ city are counted as "distance not checked".
     python tools/sample_report.py      alerts raised by samples/sample_logins.csv
     python tools/mutate_rules.py       change each rule limit and bound; every change must fail a test
     python tools/measure_import.py --live-seconds 60   100,000 rows, then 50 live records a second
+
+The Phase 2 sentence "they are not ranked" is replaced in Phase 3: see below.
+
+## First dashboard (Phase 3)
+
+Five screens, all on made-up data: Overview (a sentence, counts, every login as a dot by day
+and hour with the 1-4 a.m. band, the five worst alerts), Alert centre (one list, worst first,
+filters, real paging), Alert detail (why it is placed where it is, every record with the
+original line, file and line number, observed vs calculated), Import, and Add a login (through
+the real `POST /api/events`). Alerts are ordered by fixed rules ("order-1"): High, Medium, Low,
+then repeats, then newest. No AI score yet. New alerts appear without a reload through
+`GET /api/stream`.
+
+    python tools/measure_api.py        API times on the 18,761-alert database
+    python tools/measure_attack.py     next live login under attack-sized histories
+    python tools/measure_live_ui.py    request sent -> alert on screen, 50 a second for 60 s
+    python tools/mutate_phase3.py      break order, paging, a rule, the stream, the cache, the page
+    python tools/screens.py            screenshots of every screen at 1366x768 and 390 px

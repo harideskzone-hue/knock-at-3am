@@ -13,6 +13,11 @@ export function AlertDetail({ id, version }: { id: number; version: number }) {
   const [got, setGot] = useState<Result<Detail> | null>(null);
   const [tries, setTries] = useState(0);
   useEffect(() => {
+    void id;
+    void tries;
+    setGot(null);
+  }, [id, tries]);
+  useEffect(() => {
     void version;
     void tries;
     let live = true;

@@ -113,9 +113,41 @@ Test paths are under `tests/`. Names with `*` stand for the whole file.
 | 7 | Rule engine broken: nothing stored, caller told | `contract/test_alerts_store.py::test_rules_that_fail_store_nothing_and_tell_the_caller`, `contract/test_alerts_api.py::test_7_*` | done |
 | 8 | Kill between records and alerts (and before commit), live and import | `contract/test_alerts_safety.py::test_8_kill_between_records_and_alerts_leaves_neither` | done |
 | 9 | Learner cannot create, change, hide or block any alert | `contract/test_alerts_safety.py::test_9_*` | done |
-| 10 | Quoted-username attack plus a burst raises BURST end to end | `contract/test_alerts_api.py::test_10_*`, `e2e/test_import_page.py::test_the_alerts_table_lists_alerts_newest_first_as_plain_text` | done |
+| 10 | Quoted-username attack plus a burst raises BURST end to end | `contract/test_alerts_api.py::test_10_*`, `e2e/test_import_page.py::test_the_alert_centre_lists_alerts_as_plain_text_worst_first_or_newest_first` (moved to the Phase 3 alert centre) | done |
 | 11 | The story the rules miss | `unit/test_rules_boundaries.py::test_the_story_the_rules_miss` | done |
 | 12 | 100,000 rows with rules under 30 s; 50 live/s for 60 s | `e2e/test_import_scale.py`; `tools/measure_import.py --live-seconds 60` (report) | done |
 | 13 | Mutation checks: every limit ±1, every "at most" → "less than" | `tools/mutate_rules.py` (28 of 28 caught) | done (tool) |
 | B4 | Same transaction; extensions never change the alert; merged_with once; late_record; audit chain; catch-up twice adds nothing; migration 0004 upgrade | `contract/test_alerts_store.py`, `contract/test_alerts_safety.py::test_start_up_*`, `contract/test_migration_0004.py` | done |
 | B6 | Alerts API: filters, paging, newest first, not ranked, detail with original records and notes | `contract/test_alerts_api.py` | done |
+
+## Phase 3 first dashboard (brief's list)
+
+| Item | Requirement | Test(s) | Status |
+|---|---|---|---|
+| A1 | No date crashes an import: a bad date rejects its own row; a live post gets the normal rejection; no field text raises anything but documented errors | `unit/test_extreme_dates.py`, `contract/test_ingest_api.py::test_a1_*`, `property/test_no_crash.py` | done |
+| A2a | TWO_CITY by binary search per place | `property/test_rules_agreement.py`, `unit/test_rules_boundaries.py`, `tools/mutate_rules.py` | done |
+| A2b | Island reads; only the island evaluated and reconciled; latest-time-before by query | `contract/test_alerts_phase3.py::test_a_live_write_evaluates_only_its_island`, `::test_a_record_that_joins_two_islands_evaluates_both`, `::test_an_island_edge_of_exactly_an_hour_still_joins`, `::test_new_records_of_one_island_evaluate_it_once` | done |
+| A2c | Lookup keyed by (rule, pair, record id) | `contract/test_alerts_phase3.py::test_a_record_in_two_city_pairs_extends_both_alerts` | done |
+| A2 | Engine = slow checker on 200 companies; island = whole history on 2,000 (gaps 3,600,000 / 3,600,001); shuffled = all at once; all rule mutations caught | `property/test_rules_agreement.py`, `property/test_islands.py`, `contract/test_islands_store.py`, `tools/mutate_rules.py` (37 of 37) | done |
+| A2 | Speed targets on the M1 | `tools/measure_attack.py` (report): 20,000 failures 134.8 ms (met); 50,000 office-hours logins 6.5 ms (met); 4,000 night alerts 2.5 ms (met); 50,000 logins with no gap 169.8 ms (**missed**, D55) | partly met |
+| A3 | Clock-problem records never make others late | `contract/test_alerts_phase3.py::test_a_future_login_does_not_make_normal_logins_late`, `::test_a_normal_earlier_record_is_still_late` | done |
+| A4 | RulesInconsistent through a forged stored alert: nothing stored, documented error, data unchanged | `contract/test_alerts_phase3.py::test_a_forged_alert_stops_the_write_and_changes_nothing` | done |
+| B | Order "order-1": facts, levels, order, reasons; slow version first; engine = slow on 200 companies | `reference/test_slow_order_selfcheck.py`, `unit/test_alert_order.py`, `property/test_order_agreement.py` | done |
+| B | Sample: High 24 (20 TWO_CITY, 4 BURST), Medium 13 (11 TWO_CITY, 2 NIGHT aishwarya), Low 211; first five suresh, aishwarya, suresh, deepak, sneha | `contract/test_alerts_api_phase3.py::test_sample_levels_match_the_supervisors_count`, `::test_sample_first_five_in_order`, `::test_api_order_equals_the_slow_order_on_the_sample` | done |
+| C | `GET /api/alerts`: worst first, sort=newest, filters, paging, counts for the filter | `contract/test_alerts_api_phase3.py::test_worst_first_by_default_and_newest_on_request`, `::test_filters_counts_and_paging` | done |
+| C | Under 300 ms on the 18,761-alert DB | `tools/measure_api.py` (report) | measured (report) |
+| C | Cache never stale | `contract/test_alerts_api_phase3.py::test_the_cache_is_never_stale`, `::test_a_row_added_without_any_audit_still_shows`; mutations "stale cache" | done |
+| C | `GET /api/overview` | `contract/test_alerts_api_phase3.py::test_overview_counts_and_dots`, `::test_overview_sentence_names_the_worst`, `::test_dots_use_company_day_and_minute_across_midnight` | done |
+| C | `GET /api/stream`: after commit only, closed clients, clean stop | `contract/test_stream.py` | done |
+| D1–5 | Overview, Alert centre, Alert detail, Import, Add a login | `e2e/test_phase3_ui.py`, `e2e/test_import_page.py`, screenshots in `review/phase3_screens/` | done |
+| D | Alert dot opens its alert (SVG drawing), night band shaded and labelled, filters say what they hide and clear in one click, loading / error / busy (503) states, reduced motion | `e2e/test_phase3_states.py` | done (canvas click untested) |
+| D | `make demo` offline, loads the sample once; `make demo-reset` touches only the demo DB | `e2e/test_demo_offline.py`, `e2e/test_demo_and_dev.py`, `contract/test_demo_reset.py` | done |
+| E2 | API across all pages = slow checker on 200 companies; 10 companies paged in the browser | `contract/test_api_200_companies.py`, `e2e/test_phase3_ui.py::test_ten_companies_paged_through_the_alert_centre_equal_the_api_and_slow_checker` | done |
+| E3 | One browser test per brief line | `e2e/test_phase3_ui.py::test_brief_5_failed_logins_in_10_minutes`, `::test_brief_two_far_cities_within_an_hour`, `::test_brief_successful_login_between_1_and_4_am`, `::test_brief_one_dashboard_worst_first_with_user_time_and_reason` | done |
+| E4 | Live alert without reload; latency at 50/s for 60 s | `e2e/test_phase3_ui.py::test_a_posted_login_shows_its_alert_without_a_reload`; `tools/measure_live_ui.py` (report) | done |
+| E5 | Restart, reconnect, new alert shown | `e2e/test_phase3_ui.py::test_the_page_reconnects_after_a_restart_and_shows_a_new_alert` | done |
+| E6 | Original line on screen = file bytes (quotes, Tamil) | `e2e/test_phase3_ui.py::test_the_original_line_on_screen_equals_the_file_bytes` | done |
+| E7 | Hostile names run nothing on any new screen | `e2e/test_phase3_ui.py::test_hostile_names_run_nothing_on_any_screen` | done |
+| E8 | axe on every screen at both sizes; keyboard path | `e2e/test_phase3_ui.py::test_axe_finds_nothing_on_every_screen_at_both_sizes`, `::test_keyboard_only_overview_to_worst_alert_to_original_line_and_back` | done |
+| E9 | `make demo` from a clean clone with the network blocked; `make demo-reset` safety | `e2e/test_demo_offline.py` (run in the clean clone), `contract/test_demo_reset.py` | done |
+| E10 | Mutations: order reversed, REPEATS changes level, last page dropped, a rule left out, stream before commit, stale cache | `tools/mutate_phase3.py` (9 of 9 caught, each also by its own test alone) | done (tool) |

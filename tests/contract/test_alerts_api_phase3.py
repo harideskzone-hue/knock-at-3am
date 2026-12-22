@@ -56,6 +56,7 @@ def all_items(c: TestClient, **params: Any) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     while True:
         page = c.get("/api/alerts", params={**params, "limit": 37, "offset": len(out)}).json()
+        assert page["items"] or page["total"] == 0, f"empty page at {len(out)} of {page['total']}"
         out += page["items"]
         if len(out) >= page["total"]:
             return out

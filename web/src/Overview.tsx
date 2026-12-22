@@ -13,6 +13,12 @@ export function Overview({ version }: { version: number }) {
   const [tries, setTries] = useState(0);
 
   useEffect(() => {
+    void end;
+    void tries;
+    setGot(null);
+  }, [end, tries]);
+
+  useEffect(() => {
     void version;
     void tries;
     const q = end === null ? "" : `?end=${end}`;
