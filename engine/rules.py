@@ -7,6 +7,7 @@ late record can complete or join an alert. Every bound is inclusive and in milli
 from __future__ import annotations
 
 import math
+from bisect import bisect_left
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -27,6 +28,9 @@ TWO_CITY_JOIN_MS = 3_600_000  # qualifying neighbours at most an hour apart are 
 EARTH_RADIUS_KM = 6371.0
 NIGHT_FROM_MS = 3_600_000  # 01:00:00.000 company time
 NIGHT_TO_MS = 14_400_000  # 04:00:00.000 company time
+# Two records of one user more than this apart, with no record of that user between them, can
+# never share a group: every window and join limit above is at most this long.
+ISLAND_GAP_MS = max(BURST_WINDOW_MS, BURST_JOIN_MS, TWO_CITY_WINDOW_MS, TWO_CITY_JOIN_MS)
 
 
 def params(rule: Rule) -> dict[str, int | float | str]:
@@ -147,28 +151,44 @@ def _burst(user: str, recs: Sequence[RuleRecord]) -> list[Group]:
 def _two_city(
     user: str, recs: Sequence[RuleRecord], places: Mapping[int, PlacePoint]
 ) -> list[Group]:
-    known = [r for r in recs if r.place_id is not None]
-    dist: dict[tuple[int, int], float] = {}
-    by_pair: dict[tuple[int, int], set[RuleRecord]] = defaultdict(set)
-    for i, a in enumerate(known):
-        for b in known[i + 1 :]:
-            if b.ts_utc - a.ts_utc > TWO_CITY_WINDOW_MS:
-                break
-            pa, pb = a.place_id, b.place_id
-            assert pa is not None and pb is not None  # noqa: S101 - filtered above
-            if pa == pb:
-                continue
-            pair = (pa, pb) if pa < pb else (pb, pa)
-            if pair not in dist:
-                dist[pair] = km(places[pair[0]], places[pair[1]])
-            if dist[pair] >= TWO_CITY_MIN_KM:
-                by_pair[pair].update((a, b))
+    """For each record and each other known place at least TWO_CITY_MIN_KM away, one binary
+    search says whether that place has a record within TWO_CITY_WINDOW_MS (either side).
+    O(n x places x log n); the qualifying records are the same as comparing every pair."""
+    known = [r for r in recs if r.place_id is not None]  # time order
+    times: dict[int, list[int]] = defaultdict(list)
+    for r in known:
+        assert r.place_id is not None  # noqa: S101 - filtered above
+        times[r.place_id].append(r.ts_utc)
+    far: dict[int, list[int]] = {
+        p: [q for q in sorted(times) if q != p and km(places[p], places[q]) >= TWO_CITY_MIN_KM]
+        for p in times
+    }
+    by_pair: dict[tuple[int, int], list[RuleRecord]] = defaultdict(list)
+    for r in known:
+        p = r.place_id
+        assert p is not None  # noqa: S101 - filtered above
+        for q in far[p]:
+            ts = times[q]
+            i = bisect_left(ts, r.ts_utc - TWO_CITY_WINDOW_MS)
+            if i < len(ts) and ts[i] <= r.ts_utc + TWO_CITY_WINDOW_MS:
+                by_pair[(p, q) if p < q else (q, p)].append(r)  # stays in time order
     out: list[Group] = []
     for pair in sorted(by_pair):
-        ordered = sorted(by_pair[pair], key=_key)
         out.extend(
-            Group(Rule.TWO_CITY, user, pair, ids) for ids in _join(ordered, TWO_CITY_JOIN_MS)
+            Group(Rule.TWO_CITY, user, pair, ids) for ids in _join(by_pair[pair], TWO_CITY_JOIN_MS)
         )
+    return out
+
+
+def islands(records: Iterable[RuleRecord]) -> list[list[RuleRecord]]:
+    """Split one user's records, in time order, wherever two neighbours are more than
+    ISLAND_GAP_MS apart. Evaluating each island alone gives the same groups as the whole."""
+    out: list[list[RuleRecord]] = []
+    for r in sorted(records, key=_key):
+        if out and r.ts_utc - out[-1][-1].ts_utc <= ISLAND_GAP_MS:
+            out[-1].append(r)
+        else:
+            out.append([r])
     return out
 
 
