@@ -1,5 +1,5 @@
-"""Phase 3 Part E10: break the order, the API, the stream, the cache and the page on purpose, one
-change at a time. Every change must make a test fail.
+"""Phase 3 Part E10 and Phase 3.1: break the order, the API, the stream, the cache, the words
+and the page on purpose, one change at a time. Every change must make a test fail.
 
     python tools/mutate_phase3.py [--out review/mutations_phase3_e10.txt]
 
@@ -27,7 +27,8 @@ API = [
     "tests/contract/test_api_200_companies.py",
 ]
 STREAM = ["tests/contract/test_stream.py"]
-BROWSER = ["tests/e2e/test_phase3_ui.py"]
+BROWSER = ["tests/e2e/test_phase3_ui.py", "tests/e2e/test_phase31_ui.py"]
+P31_BROWSER = "tests/e2e/test_phase31_ui.py"
 TIME_LIMIT_S = 900
 
 
@@ -123,6 +124,47 @@ MUTATIONS = [
         '_STATE_TABLES = ("event", "alert", "alert_event", "place")',
         (*API, *BROWSER),
         ("tests/contract/test_alerts_api_phase3.py::test_the_cache_is_never_stale",),
+    ),
+    # ---- Phase 3.1 ----
+    Mutation(
+        "missing success text (the GUESSED fact leaves out the successful login)",
+        "engine/explain.py",
+        '                f", then a successful login from {where} '
+        '{gap_words(first.ts_utc - last_failure)}"',
+        '                ""',
+        ("tests/unit/test_explain.py", *API, P31_BROWSER),
+        (
+            "tests/unit/test_explain.py::test_guessed_says_the_success_and_its_seconds_after_the_last_failure",
+        ),
+    ),
+    Mutation(
+        "UTC date on the Dates tile",
+        "web/src/Overview.tsx",
+        "? dayRange(o.first_day, o.last_day)",
+        "? dayRange(new Date(o.first_ts ?? 0).toISOString().slice(0, 10),"
+        " new Date(o.last_ts ?? 0).toISOString().slice(0, 10))",
+        (P31_BROWSER,),
+        ("tests/e2e/test_phase31_ui.py::test_a_record_whose_utc_day_is_not_its_company_day",),
+        page=True,
+    ),
+    Mutation(
+        "canvas hit position off by 20 px",
+        "web/src/DotChart.tsx",
+        "y: ((e.clientY - r.top) / r.height) * H,",
+        "y: ((e.clientY - r.top) / r.height) * H + 20,",
+        (P31_BROWSER,),
+        ("tests/e2e/test_phase31_ui.py::test_canvas_clicks_open_the_first_five_alerts",),
+        page=True,
+    ),
+    Mutation(
+        "live batches listed as files",
+        "server/api_ingest.py",
+        "\" FROM import_batch b WHERE b.sha256 NOT LIKE 'live:%'\"",
+        '" FROM import_batch b WHERE 1"',
+        ("tests/contract/test_ingest_api.py", P31_BROWSER),
+        (
+            "tests/contract/test_ingest_api.py::test_the_import_list_holds_files_only_and_counts_live_logins_apart",
+        ),
     ),
 ]
 

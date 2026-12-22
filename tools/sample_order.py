@@ -1,6 +1,6 @@
 """Phase 3 report: the sample's order. Imports samples/sample_logins.csv through the real import
 into a fresh database, then reads GET /api/alerts (worst first) and prints the counts per level
-and rule and the first 15 alerts with their reasons.
+and rule and the first 15 alerts with their facts (Phase 3.1) and reasons.
 
     python tools/sample_order.py [--out review/sample_order_phase3.txt]
 """
@@ -61,6 +61,7 @@ def report() -> str:
             f"{i['position']:>3}. {i['level']:<6} {i['user_name']:<10} {i['rule']:<8} "
             f"{i['last_local']}  repeats {i['repeats']}  | {i['reason']}"
         )
+        lines.append(f"       fact: {i['fact']}")
         for r in i["reasons"]:
             lines.append(f"       - {r}")
     return "\n".join(lines) + "\n"
