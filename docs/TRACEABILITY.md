@@ -34,9 +34,12 @@ Test paths are under `tests/`. Names with `*` stand for the whole file.
 | K-5a | Order and replay: OrderKey total order, shuffle-proof (Phase 0 part) | 8, Appendix A | Phase 0 | `property/test_order_key.py` | done |
 | K-5b | Order and replay: late records, versioned learned results, checkpoints | 8 | Phase 7 | `property/test_live_equals_batch.py::test_any_arrival_order_gives_same_current_view` | planned |
 | K-5c | Order and replay: owner decisions part of ordered history; clock faults held out | 8 | Phase 7 | `contract/test_replay_decisions.py::test_replay_repeats_owner_decisions_exactly` | planned |
+| K-4g | Learner allow-list, deny by default, every attack as a named regression (Phase 0 part) | 12 | Phase 0 / Part A | `contract/test_learner_attacks.py`, `contract/test_learner_allow_list.py` | done |
+| K-4h | Refuse a newer database; refuse start-up if the schema drifted | 12 | Phase 0 / Part A | `contract/test_startup_guards.py` | done |
 | K-6a | Case link strength: four strengths, "verified" needs a stored review (Phase 0 part) | 10, 12 | Phase 0 | `contract/test_human_review.py::test_verified_link_needs_a_review_id`, `contract/test_learner_role.py::test_learner_cannot_forge_a_verified_link_without_a_review` | done |
 | K-6b | Case link strength: linking rules (3 accounts, failed logins, 6 hours; successes never linked) | 10 | Phase 6 | `contract/test_case_links.py::test_success_only_colleagues_never_linked` | planned |
 | K-6c | Statement labels: "confirmed" only from a human Review whose decision supports its claim (Phase 0 part) | 6, Appendix A | Phase 0 | `contract/test_human_review.py` | done |
+| K-6e | Verified link needs a not_them review of the same case; trust needs it_was_them | 10, Appendix A | Phase 0 / Part A | `contract/test_learner_attacks.py::test_attack_link_in_case_b_cannot_use_a_review_of_case_a`, `::test_attack_trust_cannot_come_from_a_not_them_review` | done |
 | K-6d | Verified link needs a `not_them` review, in the engine and in the database incl. raw SQL (Phase 0 part) | 10, Appendix A | Phase 0 | `contract/test_human_review.py`, `contract/test_review_meaning_db.py` | done |
 | K-4f | Audit anchor: removed last row detected from a saved length and head (Phase 0 part) | 12 | Phase 0 | `unit/test_audit_anchor.py` | done |
 | K-7 | Slow guessing: detection contract (8 failures in 24 h, must detect / must stay low) | 10 | Phase 5 | `contract/test_slow_guessing.py::test_must_detect_and_must_stay_low_cases` | planned |
