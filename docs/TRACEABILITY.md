@@ -86,6 +86,16 @@ Test paths are under `tests/`. Names with `*` stand for the whole file.
 | 11 | Restart keeps all data | `e2e/test_import_page.py::test_11_restarting_the_server_keeps_all_data` | done |
 | 12 | Busy database: wait, then 503 "not stored, send again", nothing stored | `contract/test_ingest.py::test_a_busy_database_gives_busy_error_and_stores_nothing`, `contract/test_ingest_api.py::test_a_busy_database_is_503_not_stored_send_again` | done |
 | 13 | A live record during a large import waits, is stored, wait reported | `contract/test_ingest.py::test_a_live_record_waits_for_a_long_write_and_is_then_stored`, `e2e/test_import_scale.py` | done |
-| 14 | `messy_logins.csv` expected counts (41: 25 / 16 / 0 / 2 unknown) | `contract/test_messy_sample.py` | done |
+| 14 | `messy_logins.csv` expected counts (42: 25 / 17 / 0 / 2 unknown) | `contract/test_messy_sample.py` | done |
 | 15 | Place matching and seeding; input files pinned by sha256 | `unit/test_places_matching.py`, `contract/test_places_seed.py` | done |
 | 16 | Import page: preview, import, skipped warning, same-file refusal | `e2e/test_import_page.py::test_import_flow_shows_counts_rejections_and_skips` | done |
+
+## Phase 1 review, Part A (import fixes)
+
+| # | Test | Where | Status |
+| --- | --- | --- | --- |
+| A1 | A record is one line: stray quote before a burst, before and after, before 5,000 rows; long line alone; property: a hostile line anywhere changes no other line; end to end before 4,998 rows | `unit/test_csv_hostile_lines.py`, `contract/test_ingest.py::test_a_stray_quote_before_4998_rows_hides_nothing` | done |
+| A2 | Skipping a failed login needs an explicit choice (409 with counts, nothing stored; skip / keep-all; page asks) | `contract/test_ingest.py` (`test_a_skip_that_would_drop_*`, `test_keep_all_is_*`, `test_skipping_only_successful_*`), `contract/test_ingest_api.py::test_a_skip_that_would_drop_a_failed_login_is_409_with_the_counts`, `e2e/test_import_page.py::test_the_page_asks_before_skipping_a_failed_login` | done |
+| A3 | Invisible and bidi characters rejected in user and city; joiners kept in name, removed from key | `unit/test_csv_hostile_lines.py::test_look_alike_*`, `::test_zero_width_joiners_*` | done |
+| A4 | Ambiguous slash dates import day-first with a warning and one example | `unit/test_slash_date_warning.py`, `contract/test_ingest_api.py::test_the_import_result_carries_warnings` | done |
+| A5 | Machine recorded: MacBookAir10,1, Apple M1, 8 GB | DECISIONS R15 | done (record, no test) |

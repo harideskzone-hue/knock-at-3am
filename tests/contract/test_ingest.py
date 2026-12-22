@@ -20,6 +20,7 @@ from server.ingest import (
     FileRefused,
     Ingestor,
     LiveRejected,
+    OverlapChoiceNeeded,
 )
 from server.places_seed import seed_places
 
@@ -69,7 +70,7 @@ def test_sample_file_is_5658_accepted_0_rejected_0_unknown(ingestor: Ingestor) -
 def test_every_record_is_accounted_for_and_raw_text_is_exact(ingestor: Ingestor) -> None:
     data = (REPO / "samples" / "messy_logins.csv").read_bytes()
     out = ingestor.import_csv(data, "messy_logins.csv")
-    assert out.rows_ok + out.rows_bad + out.rows_skipped == out.records == 41
+    assert out.rows_ok + out.rows_bad + out.rows_skipped == out.records == 42
     text = data.decode("utf-8")
     for r in rows(ingestor.db_path, "SELECT raw_text, line_no FROM event"):
         assert r["raw_text"] in text
@@ -150,7 +151,7 @@ def test_overlap_k_copies_in_file_m_in_database_adds_max_0_k_minus_m(ingestor: I
     row = "ravi,2026-01-02 10:00,Chennai,false"
     ingestor.import_csv(csv_of(row, row), "first.csv")  # m = 2
     out = ingestor.import_csv(
-        csv_of(row, row, row, row, "z,2026-01-02 10:05,Chennai,true"), "b.csv"
+        csv_of(row, row, row, row, "z,2026-01-02 10:05,Chennai,true"), "b.csv", overlap="skip"
     )
     assert (out.rows_ok, out.rows_skipped, out.rows_bad) == (3, 2, 0)  # k=4, m=2: add 2, plus z
     assert count(ingestor.db_path, "event") == 2 + 3
@@ -171,14 +172,16 @@ def test_overlap_k_copies_in_file_m_in_database_adds_max_0_k_minus_m(ingestor: I
 def test_fewer_copies_than_the_database_adds_nothing(ingestor: Ingestor) -> None:
     row = "ravi,2026-01-02 10:00,Chennai,false"
     ingestor.import_csv(csv_of(row, row, row), "first.csv")
-    out = ingestor.import_csv(csv_of(row, "q,2026-01-02 10:01,Chennai,true"), "b.csv")
+    out = ingestor.import_csv(
+        csv_of(row, "q,2026-01-02 10:01,Chennai,true"), "b.csv", overlap="skip"
+    )
     assert (out.rows_ok, out.rows_skipped) == (1, 1)
 
 
 def test_keep_all_stores_every_copy(ingestor: Ingestor) -> None:
     row = "ravi,2026-01-02 10:00,Chennai,false"
     ingestor.import_csv(csv_of(row, row), "first.csv")
-    out = ingestor.import_csv(csv_of(row, row, row), "b.csv", keep_all=True)
+    out = ingestor.import_csv(csv_of(row, row, row), "b.csv", overlap="keep_all")
     assert (out.rows_ok, out.rows_skipped) == (3, 0)
     assert count(ingestor.db_path, "event") == 5
 
@@ -191,10 +194,15 @@ def test_split_minute_exports_with_no_seconds_show_the_skipped_count(ingestor: I
     export_a = csv_of(fail, fail, "x,2026-01-02 09:59,Chennai,true")  # first half of the minute
     export_b = csv_of(fail, "y,2026-01-02 10:01,Chennai,true")  # a third failure, 2nd half
     ingestor.import_csv(export_a, "a.csv")
-    default = ingestor.import_csv(export_b, "b.csv", dry_run=True)
-    assert default.rows_skipped == 1  # the third failed login looks like a copy: it is skipped
-    assert "skipped" in default.summary().lower() and "1" in default.summary()
-    kept = ingestor.import_csv(export_b, "b.csv", keep_all=True)
+    preview = ingestor.import_csv(export_b, "b.csv", dry_run=True)
+    assert preview.rows_skipped == 1 and preview.rows_skipped_failed == 1
+    assert preview.needs_choice is True  # a failed login would be skipped: the owner decides
+    assert "failed" in preview.summary().lower() and "1" in preview.summary()
+    with pytest.raises(OverlapChoiceNeeded) as exc:  # Part A2: never decided for the owner
+        ingestor.import_csv(export_b, "b.csv")
+    assert (exc.value.rows_skipped, exc.value.rows_skipped_failed) == (1, 1)
+    assert count(ingestor.db_path, "event") == 3  # nothing from export_b was stored
+    kept = ingestor.import_csv(export_b, "b.csv", overlap="keep_all")
     assert kept.rows_skipped == 0
     fails = rows(ingestor.db_path, "SELECT count(*) FROM event WHERE user_key='ravi'")[0][0]
     assert fails == 3  # nothing lost with keep-all: three real failures are all stored
@@ -351,3 +359,58 @@ def test_a_live_record_waits_for_a_long_write_and_is_then_stored(db_path: Path) 
 
 def test_module_exports_what_the_api_needs() -> None:
     assert hasattr(ing, "ImportOutcome") and hasattr(ing, "LiveOutcome")
+
+
+# ---- Part A1 end to end: a stray quote can never hide the rows after it ------------------------
+def test_a_stray_quote_before_4998_rows_hides_nothing(ingestor: Ingestor) -> None:
+    rows = "".join(
+        f"u{i % 40},2026-01-0{1 + i % 5} {i % 24:02d}:{i % 60:02d}:{(i * 7) % 60:02d},Chennai,"
+        f"{'false' if i % 3 else 'true'}\n"
+        for i in range(4998)
+    )
+    out = ingestor.import_csv((HEAD + '"\n' + rows).encode(), "quote.csv", overlap="keep_all")
+    assert (out.rows_ok, out.rows_bad) == (4998, 1)
+    assert count(ingestor.db_path, "event") == 4998
+
+
+# ---- Part A2: skipping a failed login needs an explicit choice ----------------------------------
+FAIL_ROW = "ravi,2026-01-02 10:00,Chennai,false"
+OK_ROW = "ana,2026-01-02 10:00,Chennai,true"
+
+
+def test_a_skip_that_would_drop_a_failed_login_stores_nothing_until_chosen(
+    ingestor: Ingestor,
+) -> None:
+    ingestor.import_csv(csv_of(FAIL_ROW), "a.csv")
+    again = csv_of(FAIL_ROW, OK_ROW)
+    with pytest.raises(OverlapChoiceNeeded) as exc:
+        ingestor.import_csv(again, "b.csv")
+    e = exc.value
+    assert (e.records, e.rows_skipped, e.rows_skipped_failed) == (2, 1, 1)
+    assert "failed" in str(e) and "skip" in str(e) and "keep" in str(e)
+    assert count(ingestor.db_path, "event") == 1 and count(ingestor.db_path, "import_batch") == 1
+    assert count(ingestor.db_path, "audit_log") == 1
+    skipped = ingestor.import_csv(again, "b.csv", overlap="skip")
+    assert (skipped.rows_ok, skipped.rows_skipped, skipped.rows_skipped_failed) == (1, 1, 1)
+
+
+def test_keep_all_is_the_other_explicit_choice(ingestor: Ingestor) -> None:
+    ingestor.import_csv(csv_of(FAIL_ROW), "a.csv")
+    out = ingestor.import_csv(csv_of(FAIL_ROW, OK_ROW), "b.csv", overlap="keep_all")
+    assert (out.rows_ok, out.rows_skipped) == (2, 0)
+
+
+def test_skipping_only_successful_logins_needs_no_choice(ingestor: Ingestor) -> None:
+    ingestor.import_csv(csv_of(OK_ROW), "a.csv")
+    out = ingestor.import_csv(csv_of(OK_ROW, FAIL_ROW), "b.csv")
+    assert (out.rows_ok, out.rows_skipped, out.rows_skipped_failed, out.needs_choice) == (
+        1,
+        1,
+        0,
+        False,
+    )
+
+
+def test_an_unknown_overlap_choice_is_refused(ingestor: Ingestor) -> None:
+    with pytest.raises(ValueError, match="overlap"):
+        ingestor.import_csv(csv_of(OK_ROW), "a.csv", overlap="maybe")  # type: ignore[arg-type]

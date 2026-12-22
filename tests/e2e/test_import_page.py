@@ -207,3 +207,29 @@ def test_11_restarting_the_server_keeps_all_data(server: LiveServer) -> None:
     finally:
         proc.terminate()
         proc.wait(timeout=10)
+
+
+def test_the_page_asks_before_skipping_a_failed_login(
+    server: LiveServer, page: Page, tmp_path: Path
+) -> None:
+    page.goto(server.url + "/")
+    first = tmp_path / "first.csv"
+    first.write_text(HEAD + "ravi,2026-01-02 10:00,Chennai,false\n")
+    page.get_by_test_id("file").set_input_files(str(first))
+    page.get_by_role("button", name="Import", exact=True).click()
+    expect(page.get_by_test_id("count-accepted")).to_have_text("1")
+    second = tmp_path / "second.csv"
+    second.write_text(
+        HEAD + "ravi,2026-01-02 10:00,Chennai,false\nana,02/01/2026 10:05,Chennai,true\n"
+    )
+    page.get_by_test_id("file").set_input_files(str(second))
+    page.get_by_role("button", name="Import", exact=True).click()
+    ask = page.get_by_test_id("overlap-choice")
+    expect(ask).to_contain_text("failed logins")
+    expect(page.get_by_test_id("choice-failed")).to_have_text("1")
+    assert count(server.db_path) == 1  # nothing stored while the page asks
+    page.get_by_role("button", name="Keep them all").click()
+    expect(page.get_by_test_id("count-accepted")).to_have_text("2")
+    expect(page.get_by_test_id("count-skipped")).to_have_text("0")
+    expect(page.get_by_test_id("import-warning")).to_contain_text("2 January 2026")
+    assert count(server.db_path) == 3

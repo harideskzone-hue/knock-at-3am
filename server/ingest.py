@@ -15,7 +15,7 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from engine.csvparse import ParsedRow, parse_csv, parse_fields
 from engine.ordering import OrderKey
@@ -54,6 +54,26 @@ class BusyError(IngestError):
         super().__init__(BUSY_MESSAGE)
 
 
+Overlap = Literal["ask", "skip", "keep_all"]
+OVERLAP_CHOICES: tuple[str, ...] = ("ask", "skip", "keep_all")
+
+
+class OverlapChoiceNeeded(IngestError):
+    """The overlap rule would skip at least one FAILED login. Nothing is stored until the caller
+    chooses "skip" or "keep_all" (Part A2): a wrongly skipped failure could hide an alert."""
+
+    def __init__(self, records: int, rows_skipped: int, rows_skipped_failed: int) -> None:
+        self.records = records
+        self.rows_skipped = rows_skipped
+        self.rows_skipped_failed = rows_skipped_failed
+        super().__init__(
+            f"{rows_skipped} row(s) look identical to records already stored, and "
+            f"{rows_skipped_failed} of them are failed logins. Nothing was stored. Choose: skip "
+            "them (they are copies from an overlapping export) or keep them all (they are "
+            "separate events, for example failed logins in the same minute)."
+        )
+
+
 class LiveRejected(IngestError):
     """A live request had an invalid record. Nothing from the request was stored."""
 
@@ -75,6 +95,9 @@ class ImportOutcome:
     ambiguous_times: int
     clock_problems: int
     dry_run: bool
+    rows_skipped_failed: int = 0
+    needs_choice: bool = False
+    warnings: tuple[str, ...] = ()
 
     def summary(self) -> str:
         head = "Preview (nothing stored): " if self.dry_run else ""
@@ -83,6 +106,10 @@ class ImportOutcome:
             f"{self.rows_skipped} skipped as already imported, "
             f"{self.unknown_city} with an unknown city, out of {self.records} records."
         )
+        if self.rows_skipped_failed:
+            text += f" {self.rows_skipped_failed} of the skipped rows are failed logins."
+        if self.needs_choice:
+            text += " Choose skip or keep-all before importing."
         if self.rows_skipped:
             text += (
                 " Skipped rows look identical to records already stored; use keep-all if they "
@@ -173,8 +200,11 @@ class Ingestor:
 
     # -- CSV import -------------------------------------------------------------------------
     def import_csv(
-        self, data: bytes, file_name: str, *, keep_all: bool = False, dry_run: bool = False
+        self, data: bytes, file_name: str, *, overlap: Overlap = "ask", dry_run: bool = False
     ) -> ImportOutcome:
+        if overlap not in OVERLAP_CHOICES:
+            raise ValueError(f"overlap must be one of {OVERLAP_CHOICES}, not {overlap!r}")
+        keep_all = overlap == "keep_all"
         parsed = parse_csv(data, self.company_tz)
         if parsed.file_error is not None:
             raise FileRefused(parsed.file_error)
@@ -195,6 +225,7 @@ class Ingestor:
                 known_ids: dict[str, sqlite3.Row | ParsedRow] = {}
                 to_store: list[tuple[ParsedRow, int]] = []  # row, occurrence
                 skipped: list[tuple[int, str, str]] = []
+                skipped_failed = 0
                 bad: list[tuple[int, str, str]] = [
                     (r.line_no, r.raw_text, r.reason) for r in parsed.rejected
                 ]
@@ -237,6 +268,7 @@ class Ingestor:
                         st.seen += 1
                         if not keep_all and st.seen <= st.prior:
                             skipped.append((row.line_no, row.raw_text, SKIPPED))
+                            skipped_failed += not row.success
                             continue
                     to_store.append((row, st.base + st.stored))
                     st.stored += 1
@@ -261,10 +293,15 @@ class Ingestor:
                     ambiguous_times=parsed.ambiguous_times,
                     clock_problems=future,
                     dry_run=dry_run,
+                    rows_skipped_failed=skipped_failed,
+                    needs_choice=overlap == "ask" and skipped_failed > 0,
+                    warnings=parsed.warnings,
                 )
                 if dry_run:
                     self._rollback(conn)
                     return outcome
+                if outcome.needs_choice:
+                    raise OverlapChoiceNeeded(parsed.records, len(skipped), skipped_failed)
                 cur = conn.execute(
                     "INSERT INTO import_batch(file_name, sha256, rows_ok, rows_bad, rows_skipped,"
                     " imported_at) VALUES (?,?,?,?,?,?)",
@@ -318,7 +355,9 @@ class Ingestor:
                             "unknown_city": unknown,
                             "ambiguous_times": parsed.ambiguous_times,
                             "clock_problems": future,
-                            "keep_all": keep_all,
+                            "overlap": overlap,
+                            "rows_skipped_failed": skipped_failed,
+                            "warnings": list(parsed.warnings),
                         },
                         sort_keys=True,
                     ),
@@ -508,6 +547,9 @@ def _with_batch(outcome: ImportOutcome, batch_id: int) -> ImportOutcome:
         ambiguous_times=outcome.ambiguous_times,
         clock_problems=outcome.clock_problems,
         dry_run=outcome.dry_run,
+        rows_skipped_failed=outcome.rows_skipped_failed,
+        needs_choice=outcome.needs_choice,
+        warnings=outcome.warnings,
     )
 
 
@@ -520,4 +562,5 @@ __all__ = [
     "Ingestor",
     "LiveOutcome",
     "LiveRejected",
+    "OverlapChoiceNeeded",
 ]

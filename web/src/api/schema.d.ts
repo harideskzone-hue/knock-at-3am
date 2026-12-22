@@ -168,6 +168,17 @@ export interface components {
         ErrorBody: {
             /** Detail */
             detail: string;
+            /**
+             * Needs Choice
+             * @default false
+             */
+            needs_choice: boolean;
+            /** Records */
+            records?: number | null;
+            /** Rows Skipped */
+            rows_skipped?: number | null;
+            /** Rows Skipped Failed */
+            rows_skipped_failed?: number | null;
         };
         /** EventOut */
         EventOut: {
@@ -245,6 +256,8 @@ export interface components {
             file_name: string;
             /** Id */
             id: number | null;
+            /** Needs Choice */
+            needs_choice: boolean;
             /** Records */
             records: number;
             /** Rows Bad */
@@ -253,12 +266,16 @@ export interface components {
             rows_ok: number;
             /** Rows Skipped */
             rows_skipped: number;
+            /** Rows Skipped Failed */
+            rows_skipped_failed: number;
             /** Sha256 */
             sha256: string;
             /** Summary */
             summary: string;
             /** Unknown City */
             unknown_city: number;
+            /** Warnings */
+            warnings: string[];
         };
         /** ImportSummary */
         ImportSummary: {
@@ -544,7 +561,7 @@ export interface operations {
         parameters: {
             query: {
                 file_name: string;
-                keep_all?: boolean;
+                overlap?: "ask" | "skip" | "keep_all";
                 dry_run?: boolean;
             };
             header?: never;

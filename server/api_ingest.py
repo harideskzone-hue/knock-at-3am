@@ -23,6 +23,8 @@ from server.ingest import (
     IngestError,
     Ingestor,
     LiveRejected,
+    Overlap,
+    OverlapChoiceNeeded,
 )
 
 GUARD_HEADER = "X-VIZHI-Request"
@@ -42,6 +44,9 @@ class ImportResult(BaseModel):
     clock_problems: int
     dry_run: bool
     summary: str
+    rows_skipped_failed: int
+    needs_choice: bool
+    warnings: list[str]
 
 
 class ImportSummary(BaseModel):
@@ -128,6 +133,10 @@ class DataQuality(BaseModel):
 
 class ErrorBody(BaseModel):
     detail: str
+    needs_choice: bool = False
+    records: int | None = None
+    rows_skipped: int | None = None
+    rows_skipped_failed: int | None = None
 
 
 def require_same_origin_write(request: Request) -> None:
@@ -225,15 +234,24 @@ def build_router(
     async def post_import(
         request: Request,
         file_name: str = Query(min_length=1, max_length=255),
-        keep_all: bool = False,
+        overlap: Overlap = "ask",
         dry_run: bool = False,
-    ) -> ImportResult:
+    ) -> ImportResult | JSONResponse:
         _need_type(request, "text/csv")
         data = await read_limited(request, max_import_bytes)
         try:
             out = await run_in_threadpool(
-                ingestor.import_csv, data, file_name, keep_all=keep_all, dry_run=dry_run
+                ingestor.import_csv, data, file_name, overlap=overlap, dry_run=dry_run
             )
+        except OverlapChoiceNeeded as exc:
+            body = ErrorBody(
+                detail=str(exc),
+                needs_choice=True,
+                records=exc.records,
+                rows_skipped=exc.rows_skipped,
+                rows_skipped_failed=exc.rows_skipped_failed,
+            )
+            return JSONResponse(body.model_dump(), status_code=409)
         except IngestError as exc:
             raise _fail(exc) from exc
         return ImportResult(
@@ -249,6 +267,9 @@ def build_router(
             clock_problems=out.clock_problems,
             dry_run=out.dry_run,
             summary=out.summary(),
+            rows_skipped_failed=out.rows_skipped_failed,
+            needs_choice=out.needs_choice,
+            warnings=list(out.warnings),
         )
 
     @router.post(

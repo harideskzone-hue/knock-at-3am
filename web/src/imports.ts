@@ -7,7 +7,11 @@ export type ImportSummary = Schemas["ImportSummary"];
 export type RejectedPage = Schemas["RejectedPage"];
 export type EventPage = Schemas["EventPage"];
 
-export type Outcome<T> = { ok: true; value: T } | { ok: false; status: number; message: string };
+export type OverlapChoice = Schemas["ErrorBody"];
+export type Overlap = "ask" | "skip" | "keep_all";
+
+export type Outcome<T> =
+  { ok: true; value: T } | { ok: false; status: number; message: string; choice?: OverlapChoice };
 
 async function readJson(res: Response): Promise<unknown> {
   try {
@@ -17,10 +21,16 @@ async function readJson(res: Response): Promise<unknown> {
   }
 }
 
-function failure(status: number, body: unknown): { ok: false; status: number; message: string } {
-  const detail = (body as { detail?: unknown } | null)?.detail;
+function failure(
+  status: number,
+  body: unknown,
+): { ok: false; status: number; message: string; choice?: OverlapChoice } {
+  const b = body as { detail?: unknown; needs_choice?: unknown } | null;
   const message =
-    typeof detail === "string" ? detail : `The server refused the request (status ${status}).`;
+    typeof b?.detail === "string" ? b.detail : `The server refused the request (status ${status}).`;
+  if (status === 409 && b?.needs_choice === true) {
+    return { ok: false, status, message, choice: body as OverlapChoice };
+  }
   return { ok: false, status, message };
 }
 
@@ -38,11 +48,11 @@ async function call<T>(url: string, init?: RequestInit): Promise<Outcome<T>> {
 
 export function sendImport(
   file: File,
-  opts: { keepAll: boolean; preview: boolean },
+  opts: { overlap: Overlap; preview: boolean },
 ): Promise<Outcome<ImportResult>> {
   const params = new URLSearchParams({
     file_name: file.name,
-    keep_all: String(opts.keepAll),
+    overlap: opts.overlap,
     dry_run: String(opts.preview),
   });
   // The custom header is what makes a write from another web site impossible.

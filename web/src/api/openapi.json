@@ -104,6 +104,44 @@
           "detail": {
             "title": "Detail",
             "type": "string"
+          },
+          "needs_choice": {
+            "default": false,
+            "title": "Needs Choice",
+            "type": "boolean"
+          },
+          "records": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Records"
+          },
+          "rows_skipped": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rows Skipped"
+          },
+          "rows_skipped_failed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rows Skipped Failed"
           }
         },
         "required": [
@@ -360,6 +398,10 @@
             ],
             "title": "Id"
           },
+          "needs_choice": {
+            "title": "Needs Choice",
+            "type": "boolean"
+          },
           "records": {
             "title": "Records",
             "type": "integer"
@@ -376,6 +418,10 @@
             "title": "Rows Skipped",
             "type": "integer"
           },
+          "rows_skipped_failed": {
+            "title": "Rows Skipped Failed",
+            "type": "integer"
+          },
           "sha256": {
             "title": "Sha256",
             "type": "string"
@@ -387,6 +433,13 @@
           "unknown_city": {
             "title": "Unknown City",
             "type": "integer"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
           }
         },
         "required": [
@@ -401,7 +454,10 @@
           "ambiguous_times",
           "clock_problems",
           "dry_run",
-          "summary"
+          "summary",
+          "rows_skipped_failed",
+          "needs_choice",
+          "warnings"
         ],
         "title": "ImportResult",
         "type": "object"
@@ -861,12 +917,17 @@
           },
           {
             "in": "query",
-            "name": "keep_all",
+            "name": "overlap",
             "required": false,
             "schema": {
-              "default": false,
-              "title": "Keep All",
-              "type": "boolean"
+              "default": "ask",
+              "enum": [
+                "ask",
+                "skip",
+                "keep_all"
+              ],
+              "title": "Overlap",
+              "type": "string"
             }
           },
           {

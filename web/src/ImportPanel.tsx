@@ -6,6 +6,8 @@ import {
   loadEvents,
   loadImports,
   loadRejected,
+  type Overlap,
+  type OverlapChoice,
   type RejectedPage,
   sendImport,
 } from "./imports";
@@ -22,6 +24,7 @@ export function ImportPanel() {
   const [keepAll, setKeepAll] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [choice, setChoice] = useState<OverlapChoice | null>(null);
   const [shown, setShown] = useState<Shown | null>(null);
   const [past, setPast] = useState<ImportSummary[] | null>(null);
 
@@ -34,14 +37,17 @@ export function ImportPanel() {
     void refreshPast();
   }, [refreshPast]);
 
-  async function run(preview: boolean) {
+  async function run(preview: boolean, chosen?: Overlap) {
     if (!file) return;
     setBusy(true);
     setError(null);
+    setChoice(null);
     setShown(null);
-    const out = await sendImport(file, { keepAll, preview });
+    const overlap: Overlap = chosen ?? (keepAll ? "keep_all" : "ask");
+    const out = await sendImport(file, { overlap, preview });
     if (!out.ok) {
-      setError(out.message);
+      if (out.choice) setChoice(out.choice);
+      else setError(out.message);
       setBusy(false);
       return;
     }
@@ -94,6 +100,27 @@ export function ImportPanel() {
         </button>
       </p>
       {busy && <p>Working…</p>}
+      {choice && (
+        <div role="alert" data-testid="overlap-choice">
+          <p className="bad">Nothing was stored yet: you need to decide</p>
+          <p>
+            <span data-testid="choice-skipped">{choice.rows_skipped}</span> row(s) in this file look
+            exactly like records already stored, and{" "}
+            <span data-testid="choice-failed">{choice.rows_skipped_failed}</span> of them are failed
+            logins. If this file overlaps an earlier export, they are copies and should be skipped.
+            If they are separate events (for example, several failed logins in the same minute),
+            keep them all, or an alert could be missed.
+          </p>
+          <p>
+            <button type="button" disabled={busy} onClick={() => void run(false, "skip")}>
+              Skip the copies
+            </button>{" "}
+            <button type="button" disabled={busy} onClick={() => void run(false, "keep_all")}>
+              Keep them all
+            </button>
+          </p>
+        </div>
+      )}
       {error && (
         <div role="alert" data-testid="import-error">
           <p className="bad">Not imported</p>
@@ -140,6 +167,11 @@ function Results({ shown }: { shown: Shown }) {
         <dd data-testid="count-clock">{result.clock_problems}</dd>
       </dl>
       <p data-testid="summary">{result.summary}</p>
+      {result.warnings.map((w) => (
+        <p role="note" className="bad" data-testid="import-warning" key={w}>
+          {w}
+        </p>
+      ))}
       {result.rows_skipped > 0 && (
         <p role="note" className="bad" data-testid="skipped-warning">
           {result.rows_skipped} row(s) were skipped because they look identical to records already

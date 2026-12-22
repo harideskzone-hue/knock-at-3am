@@ -90,7 +90,7 @@ def test_preview_does_not_store(client: TestClient, seeded: Path) -> None:
 
 def test_keep_all_option_is_passed_through(client: TestClient) -> None:
     post_csv(client, HEAD + ROW + ROW)
-    out = post_csv(client, HEAD + ROW + ROW + ROW, keep_all="true").json()
+    out = post_csv(client, HEAD + ROW + ROW + ROW, overlap="keep_all").json()
     assert out["rows_ok"] == 3 and out["rows_skipped"] == 0
 
 
@@ -314,3 +314,24 @@ def test_missing_things_are_404_and_limits_are_bounded(client: TestClient) -> No
     assert client.get("/api/imports/999/rejected").status_code == 404
     assert client.get("/api/imports", params={"limit": 100000}).status_code == 422
     assert client.get("/api/imports", params={"offset": -1}).status_code == 422
+
+
+def test_a_skip_that_would_drop_a_failed_login_is_409_with_the_counts(
+    client: TestClient, seeded: Path
+) -> None:
+    fail = "ravi,2026-01-02 10:00,Chennai,false\n"
+    post_csv(client, HEAD + fail)
+    r = post_csv(client, HEAD + fail + ROW)
+    assert r.status_code == 409
+    body = r.json()
+    assert body["needs_choice"] is True
+    assert (body["rows_skipped"], body["rows_skipped_failed"], body["records"]) == (1, 1, 2)
+    assert stored(seeded) == 1
+    ok = post_csv(client, HEAD + fail + ROW, overlap="skip")
+    assert ok.status_code == 200 and ok.json()["rows_skipped_failed"] == 1
+    assert post_csv(client, HEAD + ROW, overlap="whatever").status_code == 422
+
+
+def test_the_import_result_carries_warnings(client: TestClient) -> None:
+    body = post_csv(client, HEAD + "a,02/01/2026 10:00,Chennai,true\n").json()
+    assert len(body["warnings"]) == 1 and "day-first" in body["warnings"][0]
