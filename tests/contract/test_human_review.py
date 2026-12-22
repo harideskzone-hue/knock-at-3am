@@ -7,7 +7,7 @@ import pytest
 
 from engine.links import CaseLink, LinkStrength
 from engine.review import Decision, Review
-from engine.statements import Statement, StatementLabel
+from engine.statements import Claim, Statement, StatementLabel
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -42,7 +42,12 @@ def test_review_needs_a_named_reviewer() -> None:
 
 def test_confirmed_statement_needs_a_stored_review() -> None:
     with pytest.raises(ValueError):
-        Statement(label=StatementLabel.CONFIRMED, text="Owner marked as a takeover", review=None)
+        Statement(
+            label=StatementLabel.CONFIRMED,
+            text="Owner marked as a takeover",
+            review=None,
+            claim=Claim.TAKEOVER,
+        )
     unsaved = human_review(review_id=None)
     with pytest.raises(ValueError):
         Statement.confirmed("Owner marked as a takeover", unsaved)
@@ -54,7 +59,12 @@ def test_confirmed_statement_rejects_a_fake_review() -> None:
         decision = Decision.NOT_THEM
 
     with pytest.raises(TypeError):
-        Statement(label=StatementLabel.CONFIRMED, text="x", review=FakeReview())  # type: ignore[arg-type]
+        Statement(
+            label=StatementLabel.CONFIRMED,
+            text="x",
+            review=FakeReview(),  # type: ignore[arg-type]
+            claim=Claim.TAKEOVER,
+        )
 
 
 def test_not_sure_does_not_confirm_anything() -> None:
@@ -65,6 +75,7 @@ def test_not_sure_does_not_confirm_anything() -> None:
 def test_confirmed_statement_from_a_human_review() -> None:
     st = Statement.confirmed("Owner marked as a takeover", human_review())
     assert st.label is StatementLabel.CONFIRMED
+    assert st.claim is Claim.TAKEOVER and st.decision is Decision.NOT_THEM
     assert st.review is not None and st.review.id == 3
 
 
@@ -79,7 +90,14 @@ def test_verified_link_needs_a_review_id() -> None:
     with pytest.raises(ValueError):
         CaseLink(strength=LinkStrength.VERIFIED, reason="r", user_a="a", user_b="b")
     with pytest.raises(ValueError):
-        CaseLink(strength=LinkStrength.VERIFIED, reason="r", user_a="a", user_b="b", review_id=0)
+        CaseLink(
+            strength=LinkStrength.VERIFIED,
+            reason="r",
+            user_a="a",
+            user_b="b",
+            review_id=0,
+            review_decision=Decision.NOT_THEM,
+        )
     link = CaseLink.verified_by(human_review(), reason="r", user_a="a", user_b="b")
     assert link.strength is LinkStrength.VERIFIED and link.review_id == 3
 
@@ -119,3 +137,64 @@ def test_learner_and_evals_code_never_reach_the_human_review_factory() -> None:
                 ):
                     offenders.append(f"{path.relative_to(REPO)}:{getattr(node, 'lineno', 0)}")
     assert offenders == []
+
+
+# ---- Fix 1: what a review means ----
+
+
+def test_a_confirmed_statement_carries_its_decision() -> None:
+    takeover = Statement.confirmed("Owner marked as a takeover", human_review(Decision.NOT_THEM))
+    benign = Statement.confirmed(
+        "Owner said this login was them", human_review(Decision.IT_WAS_THEM)
+    )
+    assert (takeover.decision, takeover.claim) == (Decision.NOT_THEM, Claim.TAKEOVER)
+    assert (benign.decision, benign.claim) == (Decision.IT_WAS_THEM, Claim.BENIGN)
+
+
+def test_only_not_them_can_support_a_confirmed_takeover() -> None:
+    for decision in (Decision.IT_WAS_THEM, Decision.NOT_SURE):
+        with pytest.raises(ValueError):
+            Statement(
+                label=StatementLabel.CONFIRMED,
+                text="Owner marked as a takeover",
+                review=human_review(decision),
+                claim=Claim.TAKEOVER,
+            )
+    with pytest.raises(ValueError):  # and not_them cannot be worded as harmless
+        Statement(
+            label=StatementLabel.CONFIRMED,
+            text="Owner said this was them",
+            review=human_review(Decision.NOT_THEM),
+            claim=Claim.BENIGN,
+        )
+
+
+def test_a_confirmed_statement_needs_a_claim_and_others_must_not_have_one() -> None:
+    with pytest.raises(ValueError):
+        Statement(label=StatementLabel.CONFIRMED, text="x", review=human_review())
+    with pytest.raises(ValueError):
+        Statement(label=StatementLabel.OBSERVED, text="x", claim=Claim.TAKEOVER)
+
+
+def test_not_sure_confirms_nothing() -> None:
+    with pytest.raises(ValueError):
+        Statement.confirmed("x", human_review(Decision.NOT_SURE))
+    with pytest.raises(ValueError):
+        CaseLink.verified_by(human_review(Decision.NOT_SURE), reason="r", user_a="a", user_b="b")
+
+
+def test_verified_link_needs_a_not_them_review() -> None:
+    with pytest.raises(ValueError):
+        CaseLink.verified_by(human_review(Decision.IT_WAS_THEM), reason="r", user_a="a", user_b="b")
+    for decision in (Decision.IT_WAS_THEM, Decision.NOT_SURE, None):
+        with pytest.raises(ValueError):
+            CaseLink(
+                strength=LinkStrength.VERIFIED,
+                reason="r",
+                user_a="a",
+                user_b="b",
+                review_id=3,
+                review_decision=decision,
+            )
+    ok = CaseLink.verified_by(human_review(Decision.NOT_THEM), reason="r", user_a="a", user_b="b")
+    assert ok.review_decision is Decision.NOT_THEM
