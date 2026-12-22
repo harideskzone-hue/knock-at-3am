@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import uvicorn
@@ -9,7 +10,8 @@ import uvicorn
 from server.app import create_app
 from server.config import HOST, database_path, port
 from server.db.connection import Role, connect
-from server.db.migrate import migrate
+from server.db.migrate import MigrationError, migrate
+from server.db.schema_check import verify_schema
 
 
 def uvicorn_config(db_path: Path) -> uvicorn.Config:
@@ -22,8 +24,19 @@ def run() -> None:
     conn = connect(path, Role.CORE)
     try:
         applied = migrate(conn)
+        problems = verify_schema(conn)
+    except MigrationError as exc:
+        print(f"refusing to start: {exc}", file=sys.stderr)
+        raise SystemExit(1) from exc
     finally:
         conn.close()
+    if problems:
+        print(
+            "refusing to start: the database schema differs from the migrations:", file=sys.stderr
+        )
+        for problem in problems:
+            print(f"  - {problem}", file=sys.stderr)
+        raise SystemExit(1)
     if applied:
         print(f"applied migrations: {applied}")
     uvicorn.Server(uvicorn_config(path)).run()

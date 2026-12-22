@@ -15,6 +15,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from server.config import ALLOWED_HOSTS, CONTENT_SECURITY_POLICY, VERSION, WEB_DIST
 from server.db.connection import Role, connect
 from server.db.migrate import current_version, expected_schema_version
+from server.db.schema_check import verify_schema
 
 
 class DatabaseStatus(BaseModel):
@@ -39,13 +40,18 @@ def check_database(path: Path) -> HealthResponse:
     try:
         conn.execute("SELECT 1").fetchone()
         have = current_version(conn)
+        drift = verify_schema(conn) if have == expected_schema_version() else []
     except Exception as exc:
         return _error(None, f"database query failed: {exc}")
     finally:
         conn.close()
     want = expected_schema_version()
+    if have > want:
+        return _error(have, f"database schema version {have} is newer than this code ({want})")
     if have != want:
         return _error(have, f"schema version is {have}, expected {want}: run the migrations")
+    if drift:
+        return _error(have, "schema differs from the migrations: " + "; ".join(drift))
     return HealthResponse(
         version=VERSION, schema_version=have, database=DatabaseStatus(status="ok", detail=None)
     )

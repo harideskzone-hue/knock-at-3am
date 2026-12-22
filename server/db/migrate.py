@@ -77,6 +77,12 @@ def migrate(conn: sqlite3.Connection, directory: Path = MIGRATIONS_DIR) -> list[
         int(r["version"]): str(r["sha256"])
         for r in conn.execute("SELECT version, sha256 FROM schema_migration")
     }
+    known = len(versions)
+    if applied and max(applied) > known:
+        raise MigrationError(
+            f"this database is at schema version {max(applied)}, newer than this code "
+            f"(which knows up to version {known}); refusing to run. Use the newer code."
+        )
     done: list[int] = []
     for version, name, path in versions:
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
