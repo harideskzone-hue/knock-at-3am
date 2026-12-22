@@ -10,6 +10,7 @@ ALLOWED = frozenset(
     {
         "__future__",
         "abc",
+        "bisect",  # pure stdlib binary search (TWO_CITY, Phase 3 A2a)
         "collections",
         "dataclasses",
         "datetime",

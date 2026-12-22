@@ -1,15 +1,19 @@
 """Store what the rules find (Phase 2, B4). Runs INSIDE the caller's transaction, so a record
 and the alerts it causes commit together or not at all.
 
-For every user touched by new records, the rules are run over ALL of that user's records and
-the result is reconciled with the stored alerts:
+For every user touched by new records, the rules are run over each ISLAND that holds a new
+record: the user's records reached from it without a gap of more than ISLAND_GAP_MS (Phase 3,
+A2). No group can cross such a gap, so this equals running them over the whole history. The
+island is found with range queries, never by loading the history, and only the stored alerts
+holding records of the island are reconciled:
 - a new group becomes a new alert (its records are `trigger` rows in alert_event);
 - records that grow an existing group are added as `extension` rows; the alert row never
   changes;
 - a group that now spans several stored alerts keeps them all and gives each a `merged_with`
   note (once);
-- a new record that is late (an earlier time than records already stored for that user) and
-  creates or extends an alert adds a `late_record` note.
+- a new record that is late (an earlier time than records already stored for that user, not
+  counting records with a clock problem) and creates or extends an alert adds a `late_record`
+  note.
 Every alert, extension and note gets an audit row in the same transaction.
 """
 
@@ -22,8 +26,20 @@ from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field
 
 from engine.alerts import Rule
-from engine.rules import RULE_VERSION, Group, PlacePoint, RuleRecord, describe, evaluate, params
+from engine.rules import (
+    ISLAND_GAP_MS,
+    RULE_VERSION,
+    Group,
+    PlacePoint,
+    RuleRecord,
+    describe,
+    evaluate,
+    params,
+)
 from server.db import audit
+
+# A record more than this after the moment it was received has a clock problem (future time).
+FUTURE_MS = 5 * 60 * 1000
 
 
 class RulesInconsistent(RuntimeError):
@@ -33,6 +49,7 @@ class RulesInconsistent(RuntimeError):
 @dataclass
 class RulesOutcome:
     records_checked: int = 0
+    records_evaluated: int = 0  # records the rules looked at: the islands, not whole histories
     created: int = 0
     extended: int = 0
     notes: int = 0
@@ -54,29 +71,66 @@ def load_places(conn: sqlite3.Connection) -> dict[int, PlacePoint]:
     }
 
 
-def _records(conn: sqlite3.Connection, user: str) -> list[RuleRecord]:
+def _island(conn: sqlite3.Connection, user: str, t: int) -> tuple[int, int]:
+    """Earliest and latest time of the island holding time t. Each step is one index lookup."""
+    lo = hi = t
+    while True:
+        (step,) = conn.execute(
+            "SELECT min(ts_utc) FROM event WHERE user_key = ? AND ts_utc >= ? AND ts_utc < ?",
+            (user, lo - ISLAND_GAP_MS, lo),
+        ).fetchone()
+        if step is None:
+            break
+        lo = step
+    while True:
+        (step,) = conn.execute(
+            "SELECT max(ts_utc) FROM event WHERE user_key = ? AND ts_utc > ? AND ts_utc <= ?",
+            (user, hi, hi + ISLAND_GAP_MS),
+        ).fetchone()
+        if step is None:
+            break
+        hi = step
+    return lo, hi
+
+
+def _records(conn: sqlite3.Connection, user: str, lo: int, hi: int) -> list[RuleRecord]:
     return [
         RuleRecord(r[0], r[1], r[2], r[3], bool(r[4]), r[5])
         for r in conn.execute(
             "SELECT id, user_key, ts_utc, place_id, success, city_raw FROM event"
-            " WHERE user_key = ?",
-            (user,),
+            " WHERE user_key = ? AND ts_utc BETWEEN ? AND ?",
+            (user, lo, hi),
         )
     ]
 
 
-def _stored_alerts(conn: sqlite3.Connection, user: str) -> dict[int, _Stored]:
+def _stored_alerts(conn: sqlite3.Connection, user: str, lo: int, hi: int) -> dict[int, _Stored]:
+    """Alerts of this rule version holding at least one record of the island."""
     out: dict[int, _Stored] = {}
     for r in conn.execute(
         "SELECT a.id, a.rule, ae.event_id, ae.seq FROM alert a"
         " JOIN alert_event ae ON ae.alert_id = a.id"
-        " WHERE a.user_key = ? AND a.rule_version = ? ORDER BY a.id, ae.seq",
-        (user, RULE_VERSION),
+        " WHERE a.rule_version = ? AND a.id IN ("
+        "   SELECT x.alert_id FROM event e JOIN alert_event x ON x.event_id = e.id"
+        "   WHERE e.user_key = ? AND e.ts_utc BETWEEN ? AND ?)"
+        " ORDER BY a.id, ae.seq",
+        (RULE_VERSION, user, lo, hi),
     ):
         s = out.setdefault(r[0], _Stored(r[0], Rule(r[1]), set(), 0))
         s.records.add(r[2])
         s.next_seq = max(s.next_seq, r[3] + 1)
     return out
+
+
+def _latest_before(conn: sqlite3.Connection, user: str, new_json: str) -> int | None:
+    """The latest time among this user's records stored before this transaction, leaving out
+    records with a clock problem (a future time must not make every later record late)."""
+    row = conn.execute(
+        "SELECT ts_utc FROM event WHERE user_key = ? AND ts_utc <= received_at + ?"
+        " AND id NOT IN (SELECT value FROM json_each(?)) ORDER BY ts_utc DESC LIMIT 1",
+        (user, FUTURE_MS, new_json),
+    ).fetchone()
+    return None if row is None else int(row[0])
 
 
 def _merged_pairs(conn: sqlite3.Connection, ids: Iterable[int]) -> set[frozenset[int]]:
@@ -119,40 +173,61 @@ def _apply_user(
     conn: sqlite3.Connection,
     user: str,
     new: set[int],
+    new_json: str,
     places: dict[int, PlacePoint],
     tz: str,
     now: int,
     out: RulesOutcome,
 ) -> None:
-    recs = _records(conn, user)
+    times = sorted(
+        r[0]
+        for r in conn.execute(
+            "SELECT ts_utc FROM event WHERE user_key = ?"
+            " AND id IN (SELECT value FROM json_each(?))",
+            (user, new_json),
+        )
+    )
+    latest_before = _latest_before(conn, user, new_json)
+    reach: list[tuple[int, int]] = []
+    for t in times:
+        if not reach or t > reach[-1][1]:
+            reach.append(_island(conn, user, t))
+    for lo, hi in reach:
+        _apply_island(conn, user, lo, hi, new, latest_before, places, tz, now, out)
+
+
+def _apply_island(
+    conn: sqlite3.Connection,
+    user: str,
+    lo: int,
+    hi: int,
+    new: set[int],
+    latest_before: int | None,
+    places: dict[int, PlacePoint],
+    tz: str,
+    now: int,
+    out: RulesOutcome,
+) -> None:
+    recs = _records(conn, user, lo, hi)
+    out.records_evaluated += len(recs)
     by_id = {r.id: r for r in recs}
-    old_ts = [r.ts_utc for r in recs if r.id not in new]
-    latest_before = max(old_ts) if old_ts else None
     late = {
-        i
-        for i in new
-        if i in by_id and latest_before is not None and by_id[i].ts_utc < latest_before
+        r.id for r in recs if r.id in new and latest_before is not None and r.ts_utc < latest_before
     }
     groups = evaluate(recs, places, tz).groups
-    stored = _stored_alerts(conn, user)
-    home: dict[tuple[Rule, int], int] = {}  # (rule, record) -> computed group index
+    stored = _stored_alerts(conn, user, lo, hi)
+    # A record is in at most one group per (rule, pair); it can be in several city pairs.
+    home: dict[tuple[Rule, tuple[int, int] | None, int], int] = {}
     for gi, g in enumerate(groups):
         for rid in g.record_ids:
-            home.setdefault((g.rule, rid), gi)
+            home[(g.rule, g.pair, rid)] = gi
     owners: dict[int, list[_Stored]] = defaultdict(list)
     for s in stored.values():
         # Every stored alert must sit inside one group found now (the rules only ever grow).
-        places_of = {by_id[r].place_id for r in s.records if r in by_id}
-        candidates = {
-            gi
-            for gi, g in enumerate(groups)
-            if g.rule is s.rule
-            and s.records <= set(g.record_ids)
-            and (g.pair is None or places_of <= set(g.pair))
-        }
-        if not candidates:
+        at = _home_of(s, by_id, home)
+        if at is None or not s.records <= set(groups[at].record_ids):
             raise RulesInconsistent(f"stored alert #{s.id} is not inside any current group")
-        owners[min(candidates)].append(s)
+        owners[at].append(s)
     merged = _merged_pairs(conn, stored) if stored else set()
 
     for gi, g in enumerate(groups):
@@ -210,6 +285,22 @@ def _apply_user(
                     out,
                 )
             merged.update(frozenset((a, b)) for a in ids for b in ids if a < b)
+
+
+def _home_of(
+    s: _Stored,
+    by_id: dict[int, RuleRecord],
+    home: dict[tuple[Rule, tuple[int, int] | None, int], int],
+) -> int | None:
+    if not s.records <= by_id.keys():
+        return None  # holds a record outside this island: no group can contain it
+    pair: tuple[int, int] | None = None
+    if s.rule is Rule.TWO_CITY:
+        pids = sorted({p for r in s.records if (p := by_id[r].place_id) is not None})
+        if len(pids) != 2 or len(s.records) < 2:
+            return None
+        pair = (pids[0], pids[1])
+    return home.get((s.rule, pair, min(s.records)))
 
 
 def _create(
@@ -308,7 +399,7 @@ def apply_rules(
     places = load_places(conn)
     new = set(new_event_ids)
     for user in users:
-        _apply_user(conn, user, new, places, tz, now, out)
+        _apply_user(conn, user, new, ids_json, places, tz, now, out)
     conn.executemany(
         "INSERT INTO rule_coverage(rule_version, from_event_id, to_event_id, covered_at)"
         " VALUES (?,?,?,?)",

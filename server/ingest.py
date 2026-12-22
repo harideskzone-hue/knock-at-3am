@@ -19,14 +19,13 @@ from typing import Any, Literal
 
 from engine.csvparse import ParsedRow, parse_csv, parse_fields
 from engine.ordering import OrderKey
-from server.alerts_store import RulesOutcome, apply_rules
+from server.alerts_store import FUTURE_MS, RulesOutcome, apply_rules
 from server.db import audit
 from server.db.connection import Role, VizhiConnection, connect
 from server.places_seed import load_matcher
 
 COMPANY_TZ = "Asia/Kolkata"
 WRITE_TIMEOUT_S = 30.0
-FUTURE_MS = 5 * 60 * 1000
 SKIPPED = "already imported"
 BUSY_MESSAGE = "not stored, send again"
 LIVE_KEYS = ("user", "time", "city", "success", "event_id", "ip", "device_id", "session_id")
@@ -134,6 +133,7 @@ class LiveOutcome:
     clock_problems: int
     unknown_city: int = 0
     alerts: list[int] = field(default_factory=list)  # alerts created or extended
+    records_evaluated: int = 0  # records the rules looked at (the new records' islands)
 
 
 @dataclass
@@ -527,7 +527,13 @@ class Ingestor:
                 )
                 self._commit(conn)
                 return LiveOutcome(
-                    batch_id, [int(x or 0) for x in ids], dup, future, unknown, found.alert_ids
+                    batch_id,
+                    [int(x or 0) for x in ids],
+                    dup,
+                    future,
+                    unknown,
+                    found.alert_ids,
+                    found.records_evaluated,
                 )
             except BaseException:
                 self._rollback(conn)

@@ -12,9 +12,9 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from server.alerts_store import FUTURE_MS
 from server.db.connection import Role, connect
 from server.ingest import (
-    FUTURE_MS,
     SKIPPED,
     BusyError,
     DuplicateFile,
