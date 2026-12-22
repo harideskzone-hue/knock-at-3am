@@ -36,7 +36,9 @@ Test paths are under `tests/`. Names with `*` stand for the whole file.
 | K-5c | Order and replay: owner decisions part of ordered history; clock faults held out | 8 | Phase 7 | `contract/test_replay_decisions.py::test_replay_repeats_owner_decisions_exactly` | planned |
 | K-6a | Case link strength: four strengths, "verified" needs a stored review (Phase 0 part) | 10, 12 | Phase 0 | `contract/test_human_review.py::test_verified_link_needs_a_review_id`, `contract/test_learner_role.py::test_learner_cannot_forge_a_verified_link_without_a_review` | done |
 | K-6b | Case link strength: linking rules (3 accounts, failed logins, 6 hours; successes never linked) | 10 | Phase 6 | `contract/test_case_links.py::test_success_only_colleagues_never_linked` | planned |
-| K-6c | Statement labels: "confirmed" only from a human Review (Phase 0 part) | 6, Appendix A | Phase 0 | `contract/test_human_review.py` | done |
+| K-6c | Statement labels: "confirmed" only from a human Review whose decision supports its claim (Phase 0 part) | 6, Appendix A | Phase 0 | `contract/test_human_review.py` | done |
+| K-6d | Verified link needs a `not_them` review, in the engine and in the database incl. raw SQL (Phase 0 part) | 10, Appendix A | Phase 0 | `contract/test_human_review.py`, `contract/test_review_meaning_db.py` | done |
+| K-4f | Audit anchor: removed last row detected from a saved length and head (Phase 0 part) | 12 | Phase 0 | `unit/test_audit_anchor.py` | done |
 | K-7 | Slow guessing: detection contract (8 failures in 24 h, must detect / must stay low) | 10 | Phase 5 | `contract/test_slow_guessing.py::test_must_detect_and_must_stay_low_cases` | planned |
 | K-8a | Evaluation independence: lab and learner have no route to human reviews (Phase 0 part) | 11, Appendix A | Phase 0 | `contract/test_human_review.py::test_learner_and_evals_code_never_reach_the_human_review_factory` | done |
 | K-8b | Evaluation independence: World C opened once, frozen code fingerprint and seeds | 11 | Phase 9 | `contract/test_world_c_freeze.py::test_world_c_runs_once_after_freeze` | planned |
@@ -58,3 +60,6 @@ Test paths are under `tests/`. Names with `*` stand for the whole file.
 | 10 | Generated TypeScript types current; stale fails | `contract/test_generated_types.py` | done |
 | 11 | Browser: healthy with network blocked; error when server stopped | `e2e/test_health_page.py` | done |
 | 12 | Migrations on empty database, safe twice | `contract/test_migrations.py` | done |
+| 13 | `make demo` serves the built page under the strict CSP, network blocked | `e2e/test_demo_and_dev.py::test_demo_serves_the_built_page_under_the_strict_policy_with_network_blocked` | done |
+| 14 | `make dev` starts both servers, page healthy, stops cleanly | `e2e/test_demo_and_dev.py::test_make_dev_starts_both_servers_page_is_healthy_and_stops_cleanly` | done |
+| 15 | Node pin matches in `.nvmrc`, engines and CI; `make` refuses another major | `unit/test_node_pin.py` | done |

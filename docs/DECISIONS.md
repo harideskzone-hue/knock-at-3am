@@ -11,12 +11,12 @@ Each entry: what, why. Blueprint v1.0 is frozen; these fill gaps and never chang
 - **D4. LoginEvent required fields.** Brief says "four required fields"; Appendix A lists more. The four user-supplied ones
   (`user_name`, `ts_utc`, `city_raw`, `success`) are required from a source; the provenance fields
   (`user_key`, `raw_text`, `batch_id`, `line_no`, `received_at`, `order_key`) are required on a stored event. `place_id`, `event_id`, `ip`, `device_id`, `session_id` are optional.
-- **D5. "Confirmed".** Appendix A: `not_sure` changes nothing. So a `confirmed` Statement needs a stored Review (has an id) whose decision is `it_was_them` or `not_them`.
+- **D5. "Confirmed".** *Superseded by R7 below.* (Originally: any stored Review except `not_sure`.)
 - **D6. Health body.** Section 13 says version, queue length, latency; this phase's brief says version, schema version, database status. The brief wins for Phase 0; HTTP 503 with the same body when the database is unreachable.
 - **D7. OrderKey text form.** `ts_utc` zero-padded to 19 digits, then fields joined by U+001F, `occurrence` zero-padded to 10 digits. Fields may not contain control characters U+0000 to U+001F, so text order equals tuple order. `ts_utc` must be ≥ 0.
 - **D8. Priority rows.** `PointRow` stores raw value, limit, history factor, weight and points. Phase 0 checks that the totals add up, not that raw × weight = points (that is the Phase 5 algorithm).
 - **D9. Playwright for Python** drives the browser test, so one pytest run can start and stop the server.
-- **D10. Node.** `.nvmrc` says `lts/*`; local Node v25 is not LTS and is accepted with a warning.
+- **D10. Node.** *Superseded by R8 below.*
 - **D11. CSP in dev.** The strict policy is set by the API server and applies to the built page it serves (also what the browser test uses). Vite's dev server injects an inline script for hot reload and is exempt.
 
 ## Dependencies (one-line reason each)
@@ -46,9 +46,23 @@ Not installed yet, on purpose: NumPy (section 14, needed from Phase 5), scikit-l
 ## More decisions made while building
 
 - **D12. Connection settings are verified, not assumed.** The factory reads back journal mode, foreign keys and recursive triggers and raises if they are not WAL/1/1. In-memory databases are refused because they cannot use WAL.
-- **D13. Learner authorizer also denies** every PRAGMA (including reads), CREATE/DROP of triggers, DROP/ALTER TABLE, DROP VIEW, ATTACH and DETACH. Settings of a learner connection are captured at creation, because the learner may not read PRAGMAs afterwards.
+- **D13. Learner authorizer also denies** every PRAGMA (including reads), CREATE/DROP of triggers, DROP/ALTER TABLE, DROP VIEW, ATTACH and DETACH. Settings of a learner connection are captured at creation, because the learner may not read PRAGMAs afterwards. See R2: this is protection against mistakes, not a sandbox.
 - **D14. Review gate.** `Review` can only be built by `Review.from_human_action` (a private token). This is convention inside one process; a test also forbids `evals/` and `server/learner/` from mentioning it, and the database refuses a `verified` link without a real `review` row.
 - **D15. Audit chain.** The hash is SHA-256 over a JSON array of previous hash and every field. The first row's previous hash is 64 zeros. A cut-off tail is detectable only with a hash saved elsewhere (passed as `expected_head`), exactly as section 12 says.
 - **D16. Health check never creates a database** and answers 503 for a missing file or a schema behind the shipped migrations.
 - **D17. API docs pages are off** (`/docs`, `/redoc`) because they load scripts from a CDN; `/api/openapi.json` stays. Requests whose Host header is not `127.0.0.1` or `localhost` are refused.
 - **D18. `engine/` uses an import allowlist** (pure standard-library modules plus `engine`) instead of a block list. NumPy will need a written reason here before Phase 5.
+
+## Supervisor rulings after Phase 0 review (22 Dec 2026)
+
+- **R1. Approved as proposed:** the health body (D6), the LoginEvent field split (D4), the `'quiet'` value of `blind_spot.tier`, the wider learner deny-list (D3), the TypeScript 5 pin, and deferring alert audit rows to Phase 2.
+- **R2. The learner role is protection against mistakes, not a sandbox.** The authorizer stops learner code that accidentally writes a protected table, drops a trigger or changes a PRAGMA. It does not stop hostile code running in the same process, which could remove the authorizer or open its own connection. Nothing in this repository claims more than that. The only automated defence against a second connection is `tools/check_connections.py`, which checks source code, not behaviour.
+- **R3. A review has a meaning, and only `not_them` can support a takeover.** `Review.decision` is one of `it_was_them`, `not_them`, `not_sure`.
+  - A confirmed `Statement` carries a `claim` (`takeover` or `benign`) and exposes its `decision`. `takeover` needs a `not_them` review, `benign` needs `it_was_them`, `not_sure` supports nothing.
+  - A `verified` `CaseLink` needs a stored review whose decision is `not_them`; it carries `review_decision`. `it_was_them` and `not_sure` are rejected.
+  - The database enforces the same: migration 0002 adds two triggers on `case_link` (insert and update) that refuse a `verified` link unless the referenced review says `not_them`. They fire for every role and for raw SQL. `review` is insert-only, so a stored decision cannot be changed afterwards. Migration 0001 was not edited.
+- **R4. `make demo` is the only way to demo.** It builds the page and serves it from the Python server under the strict content security policy. The Vite dev server (`make dev`) is for working on the page and has no such policy.
+- **R5. `make dev` is `tools/dev.py`,** which starts the API and Vite each in its own process group and stops both on Ctrl-C or SIGTERM (or if either one dies). Ports can be set with `VIZHI_PORT` and `VIZHI_WEB_PORT` (used by the tests).
+- **R6. Audit anchor.** `python -m server.audit_cli head` prints `length=N head=HASH`; `verify --length N --head HASH` also checks that the first N rows are exactly as saved, which catches a removed last row. Without a saved pair, `verify` says plainly that a removed last row would not show. Save the pair somewhere the database's owner cannot edit.
+- **R7. Supersedes D5.** See R3.
+- **R8. Node is pinned to one current LTS: 26.15.1 ("Lithium", released 17 Dec 2026, checked against nodejs.org).** `.nvmrc` says `26.15.1`, `web/package.json` engines say `>=26.15.1 <27`, CI reads `node-version-file: .nvmrc`. `make setup` fails with a clear message if the Node major differs from `.nvmrc`. A test keeps the three in step.

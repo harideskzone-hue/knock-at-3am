@@ -1,6 +1,6 @@
 # Status
 
-**Phase 0 (foundation): complete, awaiting supervisor review.** Phase 1 has not been started.
+**Phase 0 (foundation): conditionally approved; the four conditions are closed (see DECISIONS R3 to R8), awaiting final sign-off.** Phase 1 has not been started.
 
 ## Built in Phase 0
 - Repository layout, uv (Python 3.12) and pnpm lockfiles, `make setup | dev | test | check`, GitHub Actions workflow (never run: no remote exists).
