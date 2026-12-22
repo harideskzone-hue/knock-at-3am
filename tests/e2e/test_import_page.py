@@ -58,7 +58,7 @@ def test_import_flow_shows_counts_rejections_and_skips(
     server: LiveServer, page: Page, tmp_path: Path
 ) -> None:
     problems = watch(page)
-    page.goto(server.url + "/")
+    page.goto(server.url + "/#/import")
     expect(page.get_by_test_id("no-imports")).to_be_visible()
     f = tmp_path / "logins.csv"
     f.write_text(
@@ -104,7 +104,7 @@ def test_8_hostile_text_is_shown_as_text_and_runs_nothing(
 
     page.on("dialog", on_dialog)
     problems = watch(page)
-    page.goto(server.url + "/")
+    page.goto(server.url + "/#/import")
     f = tmp_path / "hostile.csv"
     f.write_text(hostile_csv())
     page.get_by_test_id("file").set_input_files(str(f))
@@ -212,7 +212,7 @@ def test_11_restarting_the_server_keeps_all_data(server: LiveServer) -> None:
 def test_the_page_asks_before_skipping_a_failed_login(
     server: LiveServer, page: Page, tmp_path: Path
 ) -> None:
-    page.goto(server.url + "/")
+    page.goto(server.url + "/#/import")
     first = tmp_path / "first.csv"
     first.write_text(HEAD + "ravi,2026-01-02 10:00,Chennai,false\n")
     page.get_by_test_id("file").set_input_files(str(first))
@@ -235,12 +235,13 @@ def test_the_page_asks_before_skipping_a_failed_login(
     assert count(server.db_path) == 3
 
 
-def test_the_alerts_table_lists_alerts_newest_first_as_plain_text(
+def test_the_alert_centre_lists_alerts_as_plain_text_worst_first_or_newest_first(
     server: LiveServer, page: Page, tmp_path: Path
 ) -> None:
+    """Phase 2's alerts table, moved to the Phase 3 alert centre. The default order is now worst
+    first (Phase 3 Part B); newest first is still offered and still checked here."""
     problems = watch(page)
-    page.goto(server.url + "/")
-    expect(page.get_by_test_id("ranking-note")).to_contain_text("not ranked yet")
+    page.goto(server.url + "/#/import")
     f = tmp_path / "burst.csv"
     hostile = "<img src=x onerror=alert(1)>"
     f.write_text(
@@ -251,14 +252,18 @@ def test_the_alerts_table_lists_alerts_newest_first_as_plain_text(
     )
     page.get_by_test_id("file").set_input_files(str(f))
     page.get_by_role("button", name="Import", exact=True).click()
-    expect(page.get_by_test_id("alert-total")).to_have_text("2")
-    rows = page.get_by_test_id("alert-row")
-    expect(rows.nth(0)).to_have_attribute("data-rule", "BURST")  # 10:04 is newer than 02:30
-    expect(rows.nth(1)).to_have_attribute("data-rule", "NIGHT")
-    assert page.get_by_test_id("alert-user").all_inner_texts() == [hostile, "anu"]
-    expect(page.get_by_test_id("alert-reason").nth(0)).to_have_text(
-        "5 failed logins in 4 minutes from Chennai"
-    )
-    assert page.locator("main img").count() == 0
-    assert "severity" not in page.content().lower()
+    expect(page.get_by_test_id("count-accepted")).to_have_text("6")
+    for query, first, second in (("", "BURST", "NIGHT"), ("?sort=newest", "BURST", "NIGHT")):
+        page.goto(server.url + "/#/alerts" + query)
+        expect(page.get_by_test_id("showing")).to_contain_text("Showing 1-2 of 2")
+        expect(page.get_by_test_id("showing")).to_contain_text("Ordered by fixed rules")
+        rows = page.get_by_test_id("alert-row")
+        expect(rows.nth(0)).to_have_attribute("data-rule", first)
+        expect(rows.nth(1)).to_have_attribute("data-rule", second)
+        assert page.get_by_test_id("alert-user").all_inner_texts() == [hostile, "anu"]
+        expect(page.get_by_test_id("alert-reason").nth(0)).to_have_text(
+            "5 failed logins in 4 minutes from Chennai"
+        )
+        assert page.locator("main img").count() == 0
+        assert "severity" not in page.content().lower()
     assert problems == []

@@ -1,5 +1,5 @@
 # VIZHI commands. Python 3.12 via uv, Node + pnpm for web/. Everything runs on this computer only.
-.PHONY: setup dev demo test check gen format format-check lint types build node-check audit-head audit-verify
+.PHONY: setup dev demo demo-reset test check gen format format-check lint types build node-check audit-head audit-verify
 
 # One pinned Node LTS: .nvmrc, web/package.json "engines" and the CI workflow must all match.
 node-check:
@@ -19,9 +19,14 @@ dev:
 	uv run python tools/dev.py
 
 # Demos: the BUILT page served by the Python server under the strict content security policy.
+# The demo database is data/demo.db (or VIZHI_DB); when empty it is loaded with the sample file.
 demo: build
 	@echo "VIZHI demo: http://127.0.0.1:$${VIZHI_PORT:-8765}  (Ctrl-C to stop)"
-	uv run python -m server.main
+	uv run python tools/demo.py
+
+# Deletes data/demo.db only; refuses any other path.
+demo-reset:
+	uv run python tools/demo.py reset
 
 # Audit chain: print length and head hash; verify against a saved pair.
 audit-head:

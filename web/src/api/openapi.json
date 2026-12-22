@@ -383,6 +383,10 @@
             "title": "Limit",
             "type": "integer"
           },
+          "newest_id": {
+            "title": "Newest Id",
+            "type": "integer"
+          },
           "offset": {
             "title": "Offset",
             "type": "integer"
@@ -419,7 +423,8 @@
           "order_version",
           "order_note",
           "distance_not_checked",
-          "company_time_zone"
+          "company_time_zone",
+          "newest_id"
         ],
         "title": "AlertList",
         "type": "object"
@@ -1262,6 +1267,10 @@
             ],
             "title": "Last Ts"
           },
+          "newest_id": {
+            "title": "Newest Id",
+            "type": "integer"
+          },
           "order_note": {
             "title": "Order Note",
             "type": "string"
@@ -1300,6 +1309,7 @@
           "first_ts",
           "last_ts",
           "alerts",
+          "newest_id",
           "worst",
           "dots",
           "order_note",

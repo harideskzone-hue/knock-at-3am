@@ -71,6 +71,7 @@ class AlertList(BaseModel):
     order_note: str
     distance_not_checked: int
     company_time_zone: str
+    newest_id: int  # the highest alert id in the current view (0 when empty): "New" marks
 
 
 class AlertRecordRef(BaseModel):
@@ -168,6 +169,7 @@ class Overview(BaseModel):
     first_ts: int | None
     last_ts: int | None
     alerts: AlertCounts
+    newest_id: int
     worst: list[WorstItem]
     dots: Dots
     order_note: str
@@ -302,6 +304,7 @@ def build_alert_router(db_path: Path, tz: str, cache: SnapshotCache | None = Non
             order_note=ORDER_NOTE,
             distance_not_checked=unchecked,
             company_time_zone=tz,
+            newest_id=max((e.view.id for e in entries), default=0),
         )
 
     @router.get(
@@ -478,6 +481,7 @@ def build_alert_router(db_path: Path, tz: str, cache: SnapshotCache | None = Non
                 by_level={lv: levels.get(lv, 0) for lv in LEVEL_NAMES},
                 by_rule={r: rules.get(r, 0) for r in RULES},
             ),
+            newest_id=max((e.view.id for e in entries), default=0),
             worst=[
                 WorstItem(
                     id=e.view.id,

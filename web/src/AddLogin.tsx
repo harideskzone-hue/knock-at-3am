@@ -1,0 +1,196 @@
+import { useEffect, useState } from "react";
+import { type AlertList, call, type LiveResult, postEvents, type Result } from "./api";
+import { LevelTag, NewMark, Problem, RULE_WORDS } from "./common";
+import { noteNewest } from "./live";
+import { alertHref } from "./route";
+import { nowLocal } from "./time";
+
+const TZ = "Asia/Kolkata";
+
+function plusMinutes(local: string, n: number): string {
+  const [d = "", t = ""] = local.split(" ");
+  const [y = 1970, m = 1, day = 1] = d.split("-").map(Number);
+  const [h = 0, mi = 0] = t.split(":").map(Number);
+  const x = new Date(Date.UTC(y, m - 1, day, h, mi + n));
+  return x.toISOString().slice(0, 16).replace("T", " ");
+}
+
+export function AddLogin({ version }: { version: number }) {
+  const [user, setUser] = useState("demo.user");
+  const [city, setCity] = useState("Chennai");
+  const [time, setTime] = useState(() => nowLocal(TZ));
+  const [ok, setOk] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [out, setOut] = useState<Result<LiveResult> | null>(null);
+
+  useEffect(() => setTime(nowLocal(TZ)), []);
+
+  async function send(items: unknown[]) {
+    setBusy(true);
+    setOut(null);
+    setOut(await postEvents(items));
+    setBusy(false);
+  }
+
+  return (
+    <div className="add">
+      <h1>Add a login</h1>
+      <p className="note">
+        Sends one made-up login through the real <code>POST /api/events</code>, exactly as a live
+        source would. Time is company time ({TZ}).
+      </p>
+      <form
+        className="add-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void send([{ user, city, time, success: ok }]);
+        }}
+      >
+        <label>
+          User
+          <input
+            value={user}
+            onChange={(e) => setUser(e.target.value)}
+            required
+            autoComplete="off"
+          />
+        </label>
+        <label>
+          City
+          <input
+            value={city}
+            onChange={(e) => setCity(e.target.value)}
+            required
+            list="cities"
+            autoComplete="off"
+          />
+          <datalist id="cities">
+            {[
+              "Chennai",
+              "Bengaluru",
+              "Mumbai",
+              "New Delhi",
+              "Madurai",
+              "Amsterdam",
+              "Bucharest",
+              "Hanoi",
+            ].map((c) => (
+              <option key={c} value={c} />
+            ))}
+          </datalist>
+        </label>
+        <label>
+          Time (YYYY-MM-DD HH:MM)
+          <input
+            value={time}
+            onChange={(e) => setTime(e.target.value)}
+            required
+            pattern="\d{4}-\d{2}-\d{2} \d{2}:\d{2}"
+          />
+        </label>
+        <fieldset>
+          <legend>Result</legend>
+          <label className="inline">
+            <input type="radio" name="ok" checked={ok} onChange={() => setOk(true)} /> Succeeded
+          </label>
+          <label className="inline">
+            <input type="radio" name="ok" checked={!ok} onChange={() => setOk(false)} /> Failed
+          </label>
+        </fieldset>
+        <div className="buttons">
+          <button type="submit" disabled={busy}>
+            Send login
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              void send(
+                [0, 1, 2, 3, 4].map((i) => ({
+                  user,
+                  city,
+                  time: plusMinutes(time, i),
+                  success: false,
+                })),
+              )
+            }
+          >
+            Send 5 failed logins
+          </button>
+        </div>
+      </form>
+      <div aria-live="polite" data-testid="add-result">
+        {busy && <p role="status">Sending…</p>}
+        {out && !out.ok && <Problem message={out.message} busy={out.busy} />}
+        {out?.ok && (
+          <div className="sent">
+            <p className="good">
+              Stored {out.value.events.filter((e) => !e.duplicate).length} record(s)
+              {out.value.events.some((e) => e.duplicate)
+                ? `, ${out.value.events.filter((e) => e.duplicate).length} already stored`
+                : ""}
+              .
+            </p>
+            {out.value.alerts.length === 0 ? (
+              <p>No alert was raised or extended.</p>
+            ) : (
+              <p>
+                Alerts raised or extended:{" "}
+                {[...new Set(out.value.alerts)].map((id) => (
+                  <a key={id} href={alertHref(id)} className="chip" data-testid="added-alert">
+                    #{id}
+                  </a>
+                ))}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+      <Newest version={version} user={user.trim().toLowerCase()} />
+    </div>
+  );
+}
+
+/* The newest alerts for the user in the form, refetched when the server says something was stored: a new alert appears
+   here without a reload, marked "New" for a short while. */
+function Newest({ version, user }: { version: number; user: string }) {
+  const [got, setGot] = useState<Result<AlertList> | null>(null);
+  useEffect(() => {
+    void version;
+    if (!user) return;
+    let live = true;
+    const q = new URLSearchParams({ user, sort: "newest", limit: "8" });
+    void call<AlertList>(`/api/alerts?${q}`).then((r) => {
+      if (!live) return;
+      if (r.ok) noteNewest(r.value.newest_id);
+      setGot(r);
+    });
+    return () => {
+      live = false;
+    };
+  }, [version, user]);
+  return (
+    <section className="newest" aria-labelledby="newest-heading">
+      <h2 id="newest-heading">
+        Alerts for {user || "this user"}, newest first (updates by itself)
+      </h2>
+      {got === null && <p role="status">Loading…</p>}
+      {got && !got.ok && <Problem message={got.message} busy={got.busy} />}
+      {got?.ok && got.value.items.length === 0 && <p>No alerts for this user yet.</p>}
+      {got?.ok && got.value.items.length > 0 && (
+        <ul data-testid="newest">
+          {got.value.items.map((a) => (
+            <li key={a.id} data-testid="newest-row" data-id={a.id}>
+              <LevelTag level={a.level} /> <a href={alertHref(a.id)}>{a.user_name}</a>{" "}
+              <NewMark id={a.id} />{" "}
+              <span className="muted">
+                {RULE_WORDS[a.rule]} · {a.last_local}
+              </span>
+              <span className="reason">{a.reason}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

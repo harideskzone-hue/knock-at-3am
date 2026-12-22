@@ -351,6 +351,8 @@ export interface components {
             items: components["schemas"]["AlertItem"][];
             /** Limit */
             limit: number;
+            /** Newest Id */
+            newest_id: number;
             /** Offset */
             offset: number;
             /** Order Note */
@@ -650,6 +652,8 @@ export interface components {
             first_ts: number | null;
             /** Last Ts */
             last_ts: number | null;
+            /** Newest Id */
+            newest_id: number;
             /** Order Note */
             order_note: string;
             /** Records */
