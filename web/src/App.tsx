@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { fetchHealth, type HealthState } from "./health";
 import { AlertsPanel } from "./AlertsPanel";
+import { fetchHealth, type HealthState } from "./health";
 import { ImportPanel } from "./ImportPanel";
 
 export function App() {
