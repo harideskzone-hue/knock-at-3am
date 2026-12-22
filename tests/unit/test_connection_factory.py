@@ -13,12 +13,10 @@ REPO = Path(__file__).resolve().parents[2]
 
 
 @pytest.mark.parametrize("role", list(Role))
-def test_every_role_gets_wal_foreign_keys_and_recursive_triggers(
-    tmp_path: Path, role: Role
-) -> None:
+def test_every_role_gets_wal_foreign_keys_and_recursive_triggers(db_path: Path, role: Role) -> None:
     from server.db.connection import effective_settings
 
-    conn = connect(tmp_path / "x.db", role)
+    conn = connect(db_path, role)
     assert effective_settings(conn) == {
         "journal_mode": "wal",
         "foreign_keys": 1,
