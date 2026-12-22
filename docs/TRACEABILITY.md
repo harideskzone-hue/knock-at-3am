@@ -192,3 +192,16 @@ Test paths are under `tests/`. Names with `*` stand for the whole file.
 | A5 | "Play the story" twice, no reload, verdict text | `e2e/test_new_country_ui.py::test_the_story_played_twice` | done |
 | A6 | Mutations: 10->9, 5->4, failures as history, notices in the required total | `tools/mutate_phase3.py --only new-country` (4 of 4, each by its own test) | done (tool) |
 | A7 | Overview median under 500 ms on the 18,761-alert database | `tools/measure_api.py --out review/measure_api_stepA.txt` | 269.8 ms median, p95 438.3, worst 697.9 |
+
+## Overnight Step B: Phase 8, Judge Challenge
+
+| # | Requirement | Test | Status |
+|---|---|---|---|
+| B1 | Build a scenario or pick a template (takeover, slow thief, many accounts, honest trip) | `unit/test_scenario.py`, `contract/test_challenge_api.py::test_the_templates_are_the_four_of_the_blueprint` | done |
+| B2 | Guess caught or quiet first; Three rules alone beside Vizhi, with reasons; original lines | `e2e/test_challenge_ui.py::test_every_template_by_keyboard` (4) | done |
+| B3 | Temporary copy, real import and rules, nothing hard-coded, main records and audit head unchanged | `contract/test_challenge_api.py::test_the_main_records_never_change` | done |
+| B4 | If quiet: the smallest single change found by running the rules, or "none was found" | `::test_many_accounts_stay_quiet_and_the_smallest_changes_are_found`, `::test_none_found_is_said_when_no_single_change_is_caught` | done |
+| B5 | Honest trips flagged are said plainly | `::test_the_honest_trip_is_flagged...`, e2e honest note | done |
+| B6 | 200 random scenarios: rules column equals the slow checker; each run under 2 s | `contract/test_challenge_api.py::test_200_random_scenarios_equal_the_slow_checker` | done (158 caught, 42 quiet, slowest 216 ms) |
+| B7 | Keyboard, 390 px, hostile names, axe | `e2e/test_challenge_ui.py` | done |
+| B8 | "Five people who have never seen it finish unaided" (blueprint gate) | not testable overnight | not done |

@@ -5,7 +5,8 @@ export type Route =
   | { name: "alerts"; params: URLSearchParams }
   | { name: "alert"; id: number }
   | { name: "import" }
-  | { name: "add" };
+  | { name: "add" }
+  | { name: "challenge" };
 
 export function parseRoute(hash: string): Route {
   const [path, query = ""] = hash.replace(/^#/, "").split("?");
@@ -16,6 +17,7 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === "alerts") return { name: "alerts", params: new URLSearchParams(query) };
   if (parts[0] === "import") return { name: "import" };
   if (parts[0] === "add") return { name: "add" };
+  if (parts[0] === "challenge") return { name: "challenge" };
   return { name: "overview" };
 }
 

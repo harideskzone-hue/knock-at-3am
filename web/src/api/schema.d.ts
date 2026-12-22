@@ -38,6 +38,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/challenge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run */
+        post: operations["run_api_challenge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/challenge/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Templates */
+        get: operations["templates_api_challenge_templates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/data-quality": {
         parameters: {
             query?: never;
@@ -462,12 +496,46 @@ export interface components {
             /** Uncaught */
             uncaught: number;
         };
+        /** ChallengeResult */
+        ChallengeResult: {
+            /** Change Runs */
+            change_runs: number;
+            /** Change Search Ms */
+            change_search_ms: number;
+            /** Changes */
+            changes: components["schemas"]["ChangeOut"][];
+            /** Lines */
+            lines: components["schemas"]["LineOut"][];
+            /** Rejected */
+            rejected: string[];
+            rules: components["schemas"]["Column"];
+            scenario: components["schemas"]["ScenarioIn"];
+            /** Took Ms */
+            took_ms: number;
+            vizhi: components["schemas"]["Column"];
+        };
+        /** ChangeOut */
+        ChangeOut: {
+            /** Caught By */
+            caught_by: string[];
+            /** Setting */
+            setting: string;
+            /** Words */
+            words: string;
+        };
         /** CityCount */
         CityCount: {
             /** City Raw */
             city_raw: string;
             /** Count */
             count: number;
+        };
+        /** Column */
+        Column: {
+            /** Caught */
+            caught: boolean;
+            /** Raised */
+            raised: components["schemas"]["RaisedOut"][];
         };
         /** Counts */
         Counts: {
@@ -698,6 +766,21 @@ export interface components {
             /** Unknown City */
             unknown_city: number;
         };
+        /** LineOut */
+        LineOut: {
+            /** City */
+            city: string;
+            /** Line No */
+            line_no: number;
+            /** Local */
+            local: string;
+            /** Raw Text */
+            raw_text: string;
+            /** Success */
+            success: boolean;
+            /** User Name */
+            user_name: string;
+        };
         /** LiveEventRef */
         LiveEventRef: {
             /** Duplicate */
@@ -789,6 +872,32 @@ export interface components {
             /** Worst */
             worst: components["schemas"]["WorstItem"][];
         };
+        /** RaisedOut */
+        RaisedOut: {
+            /** First Ts */
+            first_ts: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "alert" | "notice";
+            /** Last Ts */
+            last_ts: number;
+            /** Level */
+            level: string | null;
+            /** Reasons */
+            reasons: string[];
+            /** Records */
+            records: number;
+            /** Rule */
+            rule: string;
+            /** Text */
+            text: string;
+            /** User Key */
+            user_key: string;
+            /** User Name */
+            user_name: string;
+        };
         /** RecordOut */
         RecordOut: {
             /** Batch Id */
@@ -860,6 +969,39 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** ScenarioIn */
+        ScenarioIn: {
+            /**
+             * Accounts
+             * @default 1
+             */
+            accounts: number;
+            /**
+             * Ends With Success
+             * @default true
+             */
+            ends_with_success: boolean;
+            /** Failed Tries */
+            failed_tries: number;
+            /** Gap Minutes */
+            gap_minutes: number;
+            /**
+             * History Days
+             * @default 14
+             */
+            history_days: number;
+            /** Home City */
+            home_city: string;
+            /** Other City */
+            other_city: string;
+            /** Person */
+            person: string;
+            /**
+             * Start
+             * @description YYYY-MM-DD HH:MM, company time
+             */
+            start: string;
+        };
         /** Statement */
         Statement: {
             /**
@@ -894,6 +1036,18 @@ export interface components {
             rule_version: string;
             /** Trigger Event Id */
             trigger_event_id: number;
+        };
+        /** TemplateOut */
+        TemplateOut: {
+            /** About */
+            about: string;
+            /** Honest */
+            honest: boolean;
+            /** Key */
+            key: string;
+            scenario: components["schemas"]["ScenarioIn"];
+            /** Title */
+            title: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -1020,6 +1174,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_api_challenge_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScenarioIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChallengeResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    templates_api_challenge_templates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateOut"][];
                 };
             };
         };

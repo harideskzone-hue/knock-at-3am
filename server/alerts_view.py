@@ -279,6 +279,11 @@ def _assess_users(
     return out
 
 
+def assess_users(conn: sqlite3.Connection, tz: str, users: set[str]) -> dict[str, list[Assessment]]:
+    """Facts, levels and ranking facts for these users' alerts only (facts never cross users)."""
+    return _assess_users(conn, tz, users)
+
+
 def ordered_snapshot(
     conn: sqlite3.Connection, tz: str, *, cache: SnapshotCache | None
 ) -> list[Entry]:

@@ -3,6 +3,7 @@ import { AddLogin } from "./AddLogin";
 import { AlertCentre } from "./AlertCentre";
 import { AlertDetail } from "./AlertDetail";
 import { type AlertList, call } from "./api";
+import { Challenge } from "./Challenge";
 import { HealthStatus } from "./HealthStatus";
 import { ImportPanel } from "./ImportPanel";
 import { noteNewest, useLive } from "./live";
@@ -14,6 +15,7 @@ const NAV = [
   ["alerts", "#/alerts", "Alert centre"],
   ["import", "#/import", "Import"],
   ["add", "#/add", "Add a login"],
+  ["challenge", "#/challenge", "Judge challenge"],
 ] as const;
 
 export function App() {
@@ -71,6 +73,7 @@ export function App() {
           </div>
         )}
         {route.name === "add" && <AddLogin refresh={refresh} />}
+        {route.name === "challenge" && <Challenge />}
       </main>
       <footer>
         <HealthStatus />

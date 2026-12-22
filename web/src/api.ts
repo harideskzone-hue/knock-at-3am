@@ -1,7 +1,7 @@
 import type { components } from "./api/schema";
 
 // Shapes come from the server's schema (generated), never handwritten.
-type S = components["schemas"];
+export type S = components["schemas"];
 export type AlertList = S["AlertList"];
 export type AlertItem = S["AlertItem"];
 export type AlertDetail = S["AlertDetail"];
@@ -44,8 +44,18 @@ export async function call<T>(url: string, init?: RequestInit): Promise<Result<T
       message: "The database is busy. Nothing was stored: send again in a moment.",
     };
   }
+  // FastAPI's field errors are a list: say which setting and why, in its own words
+  const fields = Array.isArray(detail)
+    ? (detail as { loc?: unknown[]; msg?: unknown }[])
+        .map((d) => `${String(d.loc?.[d.loc.length - 1] ?? "value")}: ${String(d.msg ?? "")}`)
+        .join("; ")
+    : "";
   const message =
-    typeof detail === "string" ? detail : `The server refused the request (status ${res.status}).`;
+    typeof detail === "string"
+      ? detail
+      : fields !== ""
+        ? `The server refused the request: ${fields}.`
+        : `The server refused the request (status ${res.status}).`;
   return { ok: false, status: res.status, busy: false, message };
 }
 

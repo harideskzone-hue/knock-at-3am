@@ -822,3 +822,75 @@ button.as-link {
   cursor: pointer;
   text-align: left;
 }
+
+/* ---- judge challenge ---- */
+.challenge .panel {
+  margin-top: 0.8rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+  padding: 0.6rem 0.8rem;
+}
+.challenge h2 {
+  margin: 0 0 0.4rem;
+  font-size: 1.05rem;
+}
+.templates {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+.challenge-form .fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.5rem 1rem;
+}
+.challenge-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.challenge-form label.inline {
+  flex-direction: row;
+  align-items: center;
+}
+.challenge .guess {
+  margin: 0.6rem 0;
+}
+.columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.8rem;
+}
+.column ul {
+  padding-left: 1rem;
+}
+.column li {
+  margin-bottom: 0.4rem;
+}
+.column .reason,
+.column .muted {
+  display: block;
+}
+.verdict {
+  font-size: 0.85rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 0.25rem;
+  border: 1px solid currentColor;
+}
+.verdict.caught {
+  color: #a3171b;
+}
+.verdict.quiet {
+  color: #4a4a4a;
+}
+.challenge code {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 700px) {
+  .columns {
+    grid-template-columns: 1fr;
+  }
+}

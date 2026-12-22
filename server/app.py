@@ -17,6 +17,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from engine.csvparse import MAX_BYTES
 from server.alerts_view import SnapshotCache, ordered_snapshot
 from server.api_alerts import build_alert_router
+from server.api_challenge import build_challenge_router
 from server.api_ingest import build_router
 from server.config import ALLOWED_HOSTS, CONTENT_SECURITY_POLICY, VERSION, WEB_DIST
 from server.db.connection import DatabaseMissing, Role, connect
@@ -154,6 +155,7 @@ def create_app(
     writer.after_commit = notifier.wake
     app.include_router(build_router(db_path, writer, max_import_bytes, max_event_bytes))
     app.include_router(build_alert_router(db_path, COMPANY_TZ, cache))
+    app.include_router(build_challenge_router(db_path, COMPANY_TZ))
 
     @app.get(
         "/api/stream",

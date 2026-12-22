@@ -609,6 +609,91 @@
         "title": "Beyond",
         "type": "object"
       },
+      "ChallengeResult": {
+        "properties": {
+          "change_runs": {
+            "title": "Change Runs",
+            "type": "integer"
+          },
+          "change_search_ms": {
+            "title": "Change Search Ms",
+            "type": "number"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ChangeOut"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/LineOut"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "rejected": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Rejected",
+            "type": "array"
+          },
+          "rules": {
+            "$ref": "#/components/schemas/Column"
+          },
+          "scenario": {
+            "$ref": "#/components/schemas/ScenarioIn"
+          },
+          "took_ms": {
+            "title": "Took Ms",
+            "type": "number"
+          },
+          "vizhi": {
+            "$ref": "#/components/schemas/Column"
+          }
+        },
+        "required": [
+          "scenario",
+          "lines",
+          "rejected",
+          "rules",
+          "vizhi",
+          "changes",
+          "change_runs",
+          "took_ms",
+          "change_search_ms"
+        ],
+        "title": "ChallengeResult",
+        "type": "object"
+      },
+      "ChangeOut": {
+        "properties": {
+          "caught_by": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Caught By",
+            "type": "array"
+          },
+          "setting": {
+            "title": "Setting",
+            "type": "string"
+          },
+          "words": {
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "setting",
+          "words",
+          "caught_by"
+        ],
+        "title": "ChangeOut",
+        "type": "object"
+      },
       "CityCount": {
         "properties": {
           "city_raw": {
@@ -625,6 +710,27 @@
           "count"
         ],
         "title": "CityCount",
+        "type": "object"
+      },
+      "Column": {
+        "properties": {
+          "caught": {
+            "title": "Caught",
+            "type": "boolean"
+          },
+          "raised": {
+            "items": {
+              "$ref": "#/components/schemas/RaisedOut"
+            },
+            "title": "Raised",
+            "type": "array"
+          }
+        },
+        "required": [
+          "caught",
+          "raised"
+        ],
+        "title": "Column",
         "type": "object"
       },
       "Counts": {
@@ -1331,6 +1437,44 @@
         "title": "ImportSummary",
         "type": "object"
       },
+      "LineOut": {
+        "properties": {
+          "city": {
+            "title": "City",
+            "type": "string"
+          },
+          "line_no": {
+            "title": "Line No",
+            "type": "integer"
+          },
+          "local": {
+            "title": "Local",
+            "type": "string"
+          },
+          "raw_text": {
+            "title": "Raw Text",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "user_name": {
+            "title": "User Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "line_no",
+          "raw_text",
+          "local",
+          "user_name",
+          "city",
+          "success"
+        ],
+        "title": "LineOut",
+        "type": "object"
+      },
       "LiveEventRef": {
         "properties": {
           "duplicate": {
@@ -1605,6 +1749,78 @@
         "title": "Overview",
         "type": "object"
       },
+      "RaisedOut": {
+        "properties": {
+          "first_ts": {
+            "title": "First Ts",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "alert",
+              "notice"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "last_ts": {
+            "title": "Last Ts",
+            "type": "integer"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "records": {
+            "title": "Records",
+            "type": "integer"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "user_key": {
+            "title": "User Key",
+            "type": "string"
+          },
+          "user_name": {
+            "title": "User Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "rule",
+          "level",
+          "user_name",
+          "text",
+          "reasons",
+          "user_key",
+          "first_ts",
+          "last_ts",
+          "records"
+        ],
+        "title": "RaisedOut",
+        "type": "object"
+      },
       "RecordOut": {
         "properties": {
           "batch_id": {
@@ -1829,6 +2045,74 @@
         "title": "RejectedPage",
         "type": "object"
       },
+      "ScenarioIn": {
+        "properties": {
+          "accounts": {
+            "default": 1,
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "ends_with_success": {
+            "default": true,
+            "title": "Ends With Success",
+            "type": "boolean"
+          },
+          "failed_tries": {
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Failed Tries",
+            "type": "integer"
+          },
+          "gap_minutes": {
+            "maximum": 1440.0,
+            "minimum": 0.0,
+            "title": "Gap Minutes",
+            "type": "integer"
+          },
+          "history_days": {
+            "default": 14,
+            "maximum": 30.0,
+            "minimum": 0.0,
+            "title": "History Days",
+            "type": "integer"
+          },
+          "home_city": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Home City",
+            "type": "string"
+          },
+          "other_city": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Other City",
+            "type": "string"
+          },
+          "person": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Person",
+            "type": "string"
+          },
+          "start": {
+            "description": "YYYY-MM-DD HH:MM, company time",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person",
+          "home_city",
+          "other_city",
+          "start",
+          "gap_minutes",
+          "failed_tries"
+        ],
+        "title": "ScenarioIn",
+        "type": "object"
+      },
       "Statement": {
         "properties": {
           "kind": {
@@ -1926,6 +2210,38 @@
           "records"
         ],
         "title": "StoredAlert",
+        "type": "object"
+      },
+      "TemplateOut": {
+        "properties": {
+          "about": {
+            "title": "About",
+            "type": "string"
+          },
+          "honest": {
+            "title": "Honest",
+            "type": "boolean"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "scenario": {
+            "$ref": "#/components/schemas/ScenarioIn"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "about",
+          "honest",
+          "scenario"
+        ],
+        "title": "TemplateOut",
         "type": "object"
       },
       "ValidationError": {
@@ -2252,6 +2568,66 @@
           }
         },
         "summary": "Get Alert"
+      }
+    },
+    "/api/challenge": {
+      "post": {
+        "operationId": "run_api_challenge_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScenarioIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChallengeResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run"
+      }
+    },
+    "/api/challenge/templates": {
+      "get": {
+        "operationId": "templates_api_challenge_templates_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TemplateOut"
+                  },
+                  "title": "Response Templates Api Challenge Templates Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Templates"
       }
     },
     "/api/data-quality": {
