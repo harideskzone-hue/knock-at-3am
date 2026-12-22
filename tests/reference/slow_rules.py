@@ -109,14 +109,15 @@ def two_city(records: Iterable[Rec], places: Mapping[int, tuple[str, float, floa
         by_pair: dict[frozenset[int], set[Rec]] = {}
         for a in mine:
             for b in mine:
-                if a.id >= b.id or a.place_id == b.place_id:
+                ida, idb = a.place_id, b.place_id
+                if ida is None or idb is None or a.id >= b.id or ida == idb:
                     continue
-                pa, pb = places[a.place_id], places[b.place_id]  # type: ignore[index]
+                pa, pb = places[ida], places[idb]
                 if abs(a.ts_utc - b.ts_utc) > 3_600_000:
                     continue
                 if km_between((pa[1], pa[2]), (pb[1], pb[2])) < 200.0:
                     continue
-                pair = frozenset([a.place_id, b.place_id])  # type: ignore[list-item]
+                pair = frozenset([ida, idb])
                 by_pair.setdefault(pair, set()).update([a, b])
         for pair, recs in by_pair.items():
             for ids in chain(list(recs), 3_600_000):
