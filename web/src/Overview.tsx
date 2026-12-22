@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { call, type Level, type Overview as OverviewData, type Result } from "./api";
+import { BeyondLine, BeyondPanel } from "./Beyond";
 import { LevelTag, Loading, NewMark, Problem, RULE_WORDS } from "./common";
 import { DotChart, DotTable } from "./DotChart";
 import { noteNewest } from "./live";
@@ -56,6 +57,7 @@ export function Overview({ refresh }: { refresh: number }) {
         <h1 className="sentence" data-testid="sentence">
           {o.sentence}
         </h1>
+        <BeyondLine b={o.beyond} />
         {empty ? (
           <p className="state" data-testid="empty">
             No logins yet. <a href="#/import">Import a file</a> or <a href="#/add">add a login</a>.
@@ -178,6 +180,7 @@ export function Overview({ refresh }: { refresh: number }) {
           <DotTable dots={d.items} tz={o.company_time_zone} />
         </section>
       )}
+      {!empty && <BeyondPanel b={o.beyond} />}
     </div>
   );
 }

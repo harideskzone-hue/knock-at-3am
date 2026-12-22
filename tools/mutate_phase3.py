@@ -29,6 +29,9 @@ API = [
 STREAM = ["tests/contract/test_stream.py"]
 BROWSER = ["tests/e2e/test_phase3_ui.py", "tests/e2e/test_phase31_ui.py"]
 P31_BROWSER = "tests/e2e/test_phase31_ui.py"
+NC_UNIT = "tests/unit/test_new_country.py"
+NC_API = "tests/contract/test_new_country_api.py"
+NC_BROWSER = "tests/e2e/test_new_country_ui.py"
 TIME_LIMIT_S = 900
 
 
@@ -166,6 +169,44 @@ MUTATIONS = [
             "tests/contract/test_ingest_api.py::test_the_import_list_holds_files_only_and_counts_live_logins_apart",
         ),
     ),
+    # ---- Step A: new-country-1 ----
+    Mutation(
+        "new-country 10 -> 9 earlier logins",
+        "engine/new_country.py",
+        "MIN_LOGINS = 10",
+        "MIN_LOGINS = 9",
+        (NC_UNIT, NC_API),
+        (f"{NC_UNIT}::test_nine_logins_give_nothing",),
+    ),
+    Mutation(
+        "new-country 5 -> 4 company days",
+        "engine/new_country.py",
+        "MIN_DAYS = 5",
+        "MIN_DAYS = 4",
+        (NC_UNIT, NC_API),
+        (f"{NC_UNIT}::test_four_days_give_nothing",),
+    ),
+    Mutation(
+        "new-country failures counted as history",
+        "engine/new_country.py",
+        "        if not r.success or r.place_id is None or r.place_id not in country_of:\n"
+        "            continue\n",
+        "        if r.place_id is None or r.place_id not in country_of:\n"
+        "            continue\n"
+        "        if not r.success:\n"
+        "            count[r.user_key] = count.get(r.user_key, 0) + 1\n"
+        "            continue\n",
+        (NC_UNIT, NC_API),
+        (f"{NC_UNIT}::test_failed_logins_are_not_history_and_not_notices",),
+    ),
+    Mutation(
+        "new-country notices added to the required alert total",
+        "server/api_alerts.py",
+        "alerts=AlertCounts(\n                total=len(entries),",
+        "alerts=AlertCounts(\n                total=len(entries) + len(beyond.items),",
+        (NC_API, "tests/property/test_new_country_independent.py", NC_BROWSER),
+        (f"{NC_API}::test_required_alerts_are_unchanged",),
+    ),
 ]
 
 
@@ -219,13 +260,15 @@ def run_one(m: Mutation, original: str) -> tuple[bool, str, bool, str]:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path)
+    ap.add_argument("--only", help="run only the mutations whose name contains this text")
     args = ap.parse_args()
+    chosen = [m for m in MUTATIONS if args.only is None or args.only in m.name]
     files = sorted({m.file for m in MUTATIONS})
     originals = {f: (REPO / f).read_text() for f in files}
     digests = {f: hashlib.sha256(t.encode()).hexdigest() for f, t in originals.items()}
     lines, survived = [], 0
     try:
-        for m in MUTATIONS:
+        for m in chosen:
             try:
                 failed, first, focused, focus_first = run_one(m, originals[m.file])
             finally:
@@ -240,11 +283,11 @@ def main() -> int:
         for f, text in originals.items():
             (REPO / f).write_text(text)
             shutil.rmtree((REPO / f).parent / "__pycache__", ignore_errors=True)
-        if any(m.page for m in MUTATIONS):
+        if any(m.page for m in chosen):
             build_page()
     for f, digest in digests.items():
         assert hashlib.sha256((REPO / f).read_text().encode()).hexdigest() == digest  # noqa: S101
-    report = "\n".join(lines) + f"\n\n{len(MUTATIONS) - survived} of {len(MUTATIONS)} caught\n"
+    report = "\n".join(lines) + f"\n\n{len(chosen) - survived} of {len(chosen)} caught\n"
     print(report)
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)

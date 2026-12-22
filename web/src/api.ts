@@ -57,3 +57,5 @@ export function postEvents(items: unknown[]): Promise<Result<LiveResult>> {
     body: JSON.stringify(items),
   });
 }
+export type Beyond = S["Beyond"];
+export type NoticeOut = S["NoticeOut"];

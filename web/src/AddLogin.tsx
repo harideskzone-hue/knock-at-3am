@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { type AlertList, call, type LiveResult, postEvents, type Result } from "./api";
+import { type AlertList, type Beyond, call, type LiveResult, postEvents, type Result } from "./api";
 import { LevelTag, NewMark, Problem, RULE_WORDS } from "./common";
 import { noteNewest } from "./live";
 import { alertHref } from "./route";
@@ -170,6 +170,7 @@ export function AddLogin({ refresh }: { refresh: number }) {
           </button>
         </div>
       )}
+      <Story />
       <div aria-live="polite" data-testid="add-result">
         {busy && <p role="status">Sending…</p>}
         {out && !out.ok && <Problem message={out.message} busy={out.busy} />}
@@ -199,6 +200,126 @@ export function AddLogin({ refresh }: { refresh: number }) {
       </div>
       <Newest refresh={refresh} user={user.trim().toLowerCase()} />
     </div>
+  );
+}
+
+const STORY_DAYS = Array.from(
+  { length: 15 },
+  (_, i) => `2026-12-${String(7 + i).padStart(2, "0")}`,
+);
+
+type StoryDone = { user: string; stored: number; alerts: number; beyond: Beyond };
+
+/* "Play the story": the brief's story, an account used from another country by someone who
+   trips none of the three rules. Sent through the real POST /api/events for a new made-up user
+   each time; the result is read back from the API, never assumed. */
+function Story() {
+  const [step, setStep] = useState<string | null>(null);
+  const [done, setDone] = useState<StoryDone | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  async function freeUser(): Promise<string | null> {
+    for (let n = 1; n < 1000; n++) {
+      const r = await call<{ total: number }>(`/api/records?limit=1&user=story-${n}`);
+      if (!r.ok) {
+        setProblem(r.message);
+        return null;
+      }
+      if (r.value.total === 0) return `story-${n}`;
+    }
+    setProblem("No free story user name (story-1 to story-999 are used).");
+    return null;
+  }
+
+  async function play() {
+    setDone(null);
+    setProblem(null);
+    setStep("Finding a new user name…");
+    const user = await freeUser();
+    if (user === null) return setStep(null);
+    const home = [
+      ...STORY_DAYS.map((d) => ({ user, city: "Chennai", time: `${d} 10:00`, success: true })),
+      { user, city: "Chennai", time: "2026-12-22 15:00", success: true },
+    ];
+    setStep(`Sending ${home.length} Chennai logins for ${user}…`);
+    const a = await postEvents(home);
+    if (!a.ok) {
+      setStep(null);
+      return setProblem(a.message);
+    }
+    setStep("Waiting 2 seconds…");
+    await new Promise((r) => setTimeout(r, 2000));
+    setStep(`Sending the Bucharest login for ${user}…`);
+    const b = await postEvents([
+      { user, city: "Bucharest", time: "2026-12-22 18:00", success: true },
+    ]);
+    if (!b.ok) {
+      setStep(null);
+      return setProblem(b.message);
+    }
+    const [al, no] = await Promise.all([
+      call<AlertList>(`/api/alerts?limit=1&user=${encodeURIComponent(user)}`),
+      call<Beyond>(`/api/notices?user=${encodeURIComponent(user)}`),
+    ]);
+    setStep(null);
+    if (!al.ok) return setProblem(al.message);
+    if (!no.ok) return setProblem(no.message);
+    const stored = [...a.value.events, ...b.value.events].filter((e) => !e.duplicate).length;
+    setDone({ user, stored, alerts: al.value.total, beyond: no.value });
+  }
+
+  const quiet = done !== null && done.alerts === 0;
+  const noticed = done?.beyond.items.length ?? 0;
+  return (
+    <section className="story" aria-labelledby="story-heading" data-testid="story">
+      <h2 id="story-heading">The story: an account used from another country</h2>
+      <p className="note" id="story-help" data-testid="story-help">
+        “Play the story” sends, for a new made-up user (story-1, story-2, …), one successful Chennai
+        login at 10:00 each day from 7 to 21 Dec 2026 and one on 22 Dec at 15:00; after 2 seconds, a
+        successful login from Bucharest on 22 Dec at 18:00. Three hours later and in daytime: none
+        of the three required rules applies. Everything goes through the real{" "}
+        <code>POST /api/events</code>.
+      </p>
+      <button
+        type="button"
+        aria-describedby="story-help"
+        disabled={step !== null}
+        onClick={() => void play()}
+      >
+        Play the story
+      </button>
+      <div aria-live="polite" data-testid="story-result">
+        {step && <p role="status">{step}</p>}
+        {problem && <Problem message={problem} />}
+        {done && (
+          <div className="sent">
+            <p>
+              {done.user}: stored {plural(done.stored, "record")}.{" "}
+              {quiet && noticed > 0 ? (
+                <strong data-testid="story-verdict">
+                  The three required rules raised nothing. The extra check noticed a new country.
+                </strong>
+              ) : (
+                <strong data-testid="story-verdict">
+                  The three required rules raised {plural(done.alerts, "alert")}. The extra check
+                  noticed {plural(noticed, "new country", "new countries")}.
+                </strong>
+              )}
+            </p>
+            <ul className="notices">
+              {done.beyond.items.map((n) => (
+                <li key={n.event_id} data-testid="story-notice">
+                  <p className="notice-text">{n.text}</p>
+                  <p className="muted">
+                    {n.local} company time · <code>{n.record.raw_text}</code>
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+    </section>
   );
 }
 

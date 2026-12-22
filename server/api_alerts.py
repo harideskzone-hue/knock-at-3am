@@ -19,12 +19,16 @@ from pydantic import BaseModel
 
 from engine.alert_order import ORDER_NOTE, ORDER_VERSION
 from engine.alerts import Rule
+from engine.events import make_user_key
 from engine.explain import plain_limits, plural, why_lines
+from engine.new_country import RULE_ID as NEW_COUNTRY
+from engine.new_country import notice_text
 from server.alerts_store import FUTURE_MS, distance_not_checked, load_places
-from server.alerts_view import Entry, SnapshotCache, ordered_snapshot
+from server.alerts_view import Entry, SnapshotCache, ordered_snapshot, state_key
 from server.api_ingest import ErrorBody, EventOut, event_out
 from server.db.connection import Role, connect
 from server.ingest import SKIPPED
+from server.notices import NoticeCache, current_notices
 
 RuleName = Literal["NIGHT", "BURST", "TWO_CITY"]
 LevelName = Literal["High", "Medium", "Low"]
@@ -184,6 +188,32 @@ class AlertCounts(BaseModel):
     by_rule: dict[str, int]
 
 
+class NoticeOut(BaseModel):
+    """A new-country-1 notice: a fixed rule beyond the three required ones. Not an alert."""
+
+    rule: Literal["new-country-1"]
+    user_key: str
+    user_name: str
+    event_id: int
+    local: str  # company time
+    city: str
+    country: str
+    earlier: int  # earlier successful logins at known places
+    caught: bool  # the login is also in a required alert
+    alert_id: int | None  # that alert, when caught
+    text: str
+    record: RecordOut
+
+
+class Beyond(BaseModel):
+    uncaught: int
+    caught: int
+    total: int
+    offset: int
+    line: str  # empty when there is no notice
+    items: list[NoticeOut]  # one page: the uncaught first, then the caught; each in time order
+
+
 class Overview(BaseModel):
     sentence: str
     records: int
@@ -201,6 +231,7 @@ class Overview(BaseModel):
     dots: Dots
     order_note: str
     company_time_zone: str
+    beyond: Beyond
 
 
 class RecordPage(BaseModel):
@@ -299,9 +330,102 @@ def overview_sentence(entries: list[Entry], places: dict[int, str]) -> str:
     return f"No High alerts; {plural(len(entries), 'alert')} in all. {start}"
 
 
+def beyond_line(uncaught: int, caught: int) -> str:
+    if uncaught == 0 and caught == 0:
+        return ""
+    if uncaught == 0:
+        return (
+            f"Beyond the three rules: {plural(caught, 'login')} from a new country,"
+            " all also in a required alert"
+        )
+    logins = "1 login" if uncaught == 1 else f"{uncaught} logins"
+    return f"Beyond the three rules: {logins} from a new country that no required rule caught"
+
+
+BEYOND_SHOWN = 20  # notices sent with the overview; the rest page through /api/notices
+
+
+def _caught(conn: sqlite3.Connection, events: list[int]) -> dict[int, int]:
+    """Event id -> the lowest stored required alert holding it (any stored id opens its group)."""
+    return {
+        r[0]: r[1]
+        for r in conn.execute(
+            "SELECT event_id, min(alert_id) FROM alert_event"
+            " WHERE event_id IN (SELECT value FROM json_each(?)) GROUP BY event_id",
+            (json.dumps(events),),
+        )
+    }
+
+
+def build_beyond(
+    conn: sqlite3.Connection,
+    tz: str,
+    cache: NoticeCache,
+    user: str | None = None,
+    limit: int = BEYOND_SHOWN,
+    offset: int = 0,
+) -> Beyond:
+    """Counts of every notice, and one page of them: the uncaught first, then the caught."""
+    key = state_key(conn)
+    with cache.lock:
+        hit = cache.ranked if cache.ranked_key == key else None
+    if hit is None:
+        found = current_notices(conn, tz, cache)
+        caught = _caught(conn, [n.event_id for n in found])
+        hit = [(n, caught.get(n.event_id)) for n in found]
+        hit.sort(key=lambda x: x[1] is not None)  # stable: time order kept within each part
+        with cache.lock:
+            cache.ranked, cache.ranked_key = hit, key
+    ranked = hit if user is None else [x for x in hit if x[0].user_key == make_user_key(user)]
+    caught_n = sum(a is not None for _, a in ranked)
+    page = ranked[offset : offset + limit]
+    rows = {
+        r["id"]: r
+        for r in conn.execute(
+            f"{RECORD_SQL} WHERE e.id IN (SELECT value FROM json_each(?))",  # noqa: S608
+            (json.dumps([n.event_id for n, _ in page]),),
+        )
+    }
+    items = []
+    for n, alert in page:
+        row = rows[n.event_id]
+        city = row["place_city"] or row["city_raw"]
+        items.append(
+            NoticeOut(
+                rule=NEW_COUNTRY,
+                user_key=n.user_key,
+                user_name=row["user_name"],
+                event_id=n.event_id,
+                local=_local(n.ts_utc, tz),
+                city=city,
+                country=n.country,
+                earlier=n.earlier,
+                caught=alert is not None,
+                alert_id=alert,
+                text=notice_text(
+                    user_name=row["user_name"],
+                    country=n.country,
+                    city=city,
+                    earlier=n.earlier,
+                    caught=alert is not None,
+                ),
+                record=_record(row, tz),
+            )
+        )
+    return Beyond(
+        uncaught=len(ranked) - caught_n,
+        caught=caught_n,
+        total=len(ranked),
+        offset=offset,
+        line=beyond_line(len(ranked) - caught_n, caught_n),
+        items=items,
+    )
+
+
 def build_alert_router(db_path: Path, tz: str, cache: SnapshotCache | None = None) -> APIRouter:
     router = APIRouter(prefix="/api")
     snapshot_cache = cache if cache is not None else SnapshotCache()
+    notice_cache = NoticeCache()
 
     def _open() -> sqlite3.Connection:
         return connect(db_path, Role.CORE, create=False)
@@ -496,6 +620,7 @@ def build_alert_router(db_path: Path, tz: str, cache: SnapshotCache | None = Non
                 "SELECT count(*) FROM event WHERE ts_utc > received_at + ?", (FUTURE_MS,)
             ).fetchone()[0]
             place_names = {i: pp.city for i, pp in load_places(conn).items()}
+            beyond = build_beyond(conn, tz, notice_cache)
             last_day = _day(end if end is not None else (last or 0), tz)
             first_day = last_day - timedelta(days=days - 1)
             frm = _midnight(first_day, tz)
@@ -608,7 +733,22 @@ def build_alert_router(db_path: Path, tz: str, cache: SnapshotCache | None = Non
             ),
             order_note=ORDER_NOTE,
             company_time_zone=tz,
+            beyond=beyond,
         )
+
+    @router.get("/notices", response_model=Beyond)
+    def notices(
+        user: str | None = Query(None, max_length=256),
+        limit: int = Query(BEYOND_SHOWN, ge=1, le=500),
+        offset: int = Query(0, ge=0),
+    ) -> Beyond:
+        """new-country-1 notices (a fixed rule beyond the three; never a required alert)."""
+        conn = _open()
+        try:
+            conn.execute("BEGIN")
+            return build_beyond(conn, tz, notice_cache, user, limit, offset)
+        finally:
+            conn.close()
 
     @router.get("/records", response_model=RecordPage)
     def records(
@@ -616,12 +756,18 @@ def build_alert_router(db_path: Path, tz: str, cache: SnapshotCache | None = Non
         until: int | None = Query(None, ge=0, le=MAX_TS),
         limit: int = Query(100, ge=1, le=500),
         offset: int = Query(0, ge=0),
+        user: str | None = Query(None, max_length=256, description="user key (lower case)"),
     ) -> RecordPage:
-        where, args = "WHERE e.ts_utc >= ? AND e.ts_utc <= ?", [since or 0, until or 2**62]
+        where = "WHERE e.ts_utc >= ? AND e.ts_utc <= ?"
+        args: list[object] = [since or 0, until or 2**62]
+        if user is not None:
+            where += " AND e.user_key = ?"
+            args.append(make_user_key(user))
         conn = _open()
         try:
             total = conn.execute(
-                "SELECT count(*) FROM event e WHERE e.ts_utc >= ? AND e.ts_utc <= ?", args
+                f"SELECT count(*) FROM event e {where}",  # noqa: S608 - fixed text, bound values
+                args,
             ).fetchone()[0]
             rows = conn.execute(
                 # fixed text only; every value is bound

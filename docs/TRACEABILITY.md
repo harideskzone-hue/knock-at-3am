@@ -180,3 +180,15 @@ Test paths are under `tests/`. Names with `*` stand for the whole file.
 | 3 | Out-of-range times are 422 in every endpoint that takes one | `contract/test_time_bounds.py` | done |
 | 4 | Detail: "Also part of a BURST alert" in plain words, all three rules | `unit/test_explain.py::test_also_part_of_another_rule_in_plain_words`, `contract/test_alerts_api_phase3.py::test_no_detail_why_line_uses_a_rule_code` | done |
 | 5 | The exact stage demo from a fresh demo database, Overview open in a second window, no reload | `e2e/test_final_safety.py::test_the_stage_demo` | done |
+
+## Overnight Step A: beyond the three rules (new-country-1)
+
+| # | Requirement | Test | Status |
+|---|---|---|---|
+| A1 | Rule: 10 logins / 5 days, failures and unknown cities ignored, earlier = (ts_utc, id), one per user and country, arrival order | `unit/test_new_country.py` (12) | done |
+| A2 | The sample's exactly 5 (3 uncaught, 2 also in a required alert), text, original line, never stored, 248 unchanged | `contract/test_new_country_api.py` (6) | done |
+| A3 | Required alerts, levels and order identical with and without it on 200 companies | `property/test_new_country_independent.py` | done (478 notices, 2,622 alerts) |
+| A4 | Overview line and panel, order, link, both sizes, hostile names, paging, axe | `e2e/test_new_country_ui.py` | done |
+| A5 | "Play the story" twice, no reload, verdict text | `e2e/test_new_country_ui.py::test_the_story_played_twice` | done |
+| A6 | Mutations: 10->9, 5->4, failures as history, notices in the required total | `tools/mutate_phase3.py --only new-country` (4 of 4, each by its own test) | done (tool) |
+| A7 | Overview median under 500 ms on the 18,761-alert database | `tools/measure_api.py --out review/measure_api_stepA.txt` | 269.8 ms median, p95 438.3, worst 697.9 |

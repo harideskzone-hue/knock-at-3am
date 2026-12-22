@@ -62,8 +62,8 @@ export function dayRange(first: string, last: string): string {
 export const num = (n: number) => n.toLocaleString("en-US");
 
 /** "1 login", "2 logins". */
-export function plural(n: number, word: string): string {
-  return `${num(n)} ${n === 1 ? word : `${word}s`}`;
+export function plural(n: number, word: string, many = `${word}s`): string {
+  return `${num(n)} ${n === 1 ? word : many}`;
 }
 
 /** UTC ms of a company-local "YYYY-MM-DD HH:MM" (NaN if it is not one). */

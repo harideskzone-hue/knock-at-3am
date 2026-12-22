@@ -158,6 +158,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Notices
+         * @description new-country-1 notices (a fixed rule beyond the three; never a required alert).
+         */
+        get: operations["notices_api_notices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/overview": {
         parameters: {
             query?: never;
@@ -427,6 +447,21 @@ export interface components {
             /** Seq */
             seq: number;
         };
+        /** Beyond */
+        Beyond: {
+            /** Caught */
+            caught: number;
+            /** Items */
+            items: components["schemas"]["NoticeOut"][];
+            /** Line */
+            line: string;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+            /** Uncaught */
+            uncaught: number;
+        };
         /** CityCount */
         CityCount: {
             /** City Raw */
@@ -688,9 +723,42 @@ export interface components {
             /** Requests */
             requests: number;
         };
+        /**
+         * NoticeOut
+         * @description A new-country-1 notice: a fixed rule beyond the three required ones. Not an alert.
+         */
+        NoticeOut: {
+            /** Alert Id */
+            alert_id: number | null;
+            /** Caught */
+            caught: boolean;
+            /** City */
+            city: string;
+            /** Country */
+            country: string;
+            /** Earlier */
+            earlier: number;
+            /** Event Id */
+            event_id: number;
+            /** Local */
+            local: string;
+            record: components["schemas"]["RecordOut"];
+            /**
+             * Rule
+             * @constant
+             */
+            rule: "new-country-1";
+            /** Text */
+            text: string;
+            /** User Key */
+            user_key: string;
+            /** User Name */
+            user_name: string;
+        };
         /** Overview */
         Overview: {
             alerts: components["schemas"]["AlertCounts"];
+            beyond: components["schemas"]["Beyond"];
             /** Clock Problems */
             clock_problems: number;
             /** Company Time Zone */
@@ -1316,6 +1384,39 @@ export interface operations {
             };
         };
     };
+    notices_api_notices_get: {
+        parameters: {
+            query?: {
+                user?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Beyond"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     overview_api_overview_get: {
         parameters: {
             query?: {
@@ -1357,6 +1458,8 @@ export interface operations {
                 until?: number | null;
                 limit?: number;
                 offset?: number;
+                /** @description user key (lower case) */
+                user?: string | null;
             };
             header?: never;
             path?: never;
