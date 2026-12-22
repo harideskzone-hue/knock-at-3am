@@ -100,7 +100,7 @@ def test_new_delhi_and_noida_no_chennai_and_bengaluru_yes(check) -> None:  # typ
     assert rules(check(far)) == ["TWO_CITY"]
 
 
-@pytest.mark.parametrize(("km", "expected"), [(199.5, 0), (200.5, 1)])
+@pytest.mark.parametrize(("km", "expected"), [(199.5, 0), (199.98, 0), (200.02, 1), (200.5, 1)])
 def test_two_city_distance_bound(check, km: float, expected: int) -> None:  # type: ignore[no-untyped-def]
     places = {1: ("Origin", 0.0, 0.0), 2: equator_place(km)}
     recs = [R(1, "u", T0, 1, True), R(2, "u", T0 + 1, 2, False)]
@@ -237,3 +237,37 @@ def test_the_story_the_rules_miss(check) -> None:  # type: ignore[no-untyped-def
         R(2, "priya", ist("2026-01-02 18:00"), BUCHAREST, True),
     ]
     assert check(recs) == frozenset()
+
+
+def _exactly_200_km(distance) -> float:  # type: ignore[no-untyped-def]
+    """A longitude on the equator at which `distance` from (0, 0) is exactly 200.0 km."""
+    import math
+
+    lon = math.degrees(200.0 / 6371.0)
+    for _ in range(10_000):
+        d = distance(lon)
+        if d == 200.0:
+            return lon
+        lon = math.nextafter(lon, math.inf if d < 200.0 else -math.inf)
+    raise AssertionError("no longitude gives exactly 200.0 km")
+
+
+def test_exactly_200_km_counts_engine() -> None:
+    from engine.rules import PlacePoint, km
+    from tests.rules_helpers import by_engine
+
+    origin = PlacePoint(1, "Origin", 0.0, 0.0)
+    lon = _exactly_200_km(lambda x: km(origin, PlacePoint(2, "East", 0.0, x)))
+    places = {1: ("Origin", 0.0, 0.0), 2: ("East", 0.0, lon)}
+    recs = [R(1, "u", T0, 1, True), R(2, "u", T0 + 1, 2, True)]
+    assert rules(by_engine(recs, places, IST)) == ["TWO_CITY"]
+
+
+def test_exactly_200_km_counts_slow_checker() -> None:
+    from tests.reference.slow_rules import km_between
+    from tests.rules_helpers import by_slow
+
+    lon = _exactly_200_km(lambda x: km_between((0.0, 0.0), (0.0, x)))
+    places = {1: ("Origin", 0.0, 0.0), 2: ("East", 0.0, lon)}
+    recs = [R(1, "u", T0, 1, True), R(2, "u", T0 + 1, 2, True)]
+    assert rules(by_slow(recs, places, IST)) == ["TWO_CITY"]
