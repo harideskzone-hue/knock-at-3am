@@ -233,3 +233,32 @@ def test_the_page_asks_before_skipping_a_failed_login(
     expect(page.get_by_test_id("count-skipped")).to_have_text("0")
     expect(page.get_by_test_id("import-warning")).to_contain_text("2 January 2026")
     assert count(server.db_path) == 3
+
+
+def test_the_alerts_table_lists_alerts_newest_first_as_plain_text(
+    server: LiveServer, page: Page, tmp_path: Path
+) -> None:
+    problems = watch(page)
+    page.goto(server.url + "/")
+    expect(page.get_by_test_id("ranking-note")).to_contain_text("not ranked yet")
+    f = tmp_path / "burst.csv"
+    hostile = "<img src=x onerror=alert(1)>"
+    f.write_text(
+        HEAD
+        + '",2026-01-02 09:00,Chennai,true\n'  # the quoted-username attack line
+        + "".join(f'"{hostile}",2026-01-02 10:0{i},Chennai,false\n' for i in range(5))
+        + "anu,2026-01-02 02:30,Chennai,true\n"
+    )
+    page.get_by_test_id("file").set_input_files(str(f))
+    page.get_by_role("button", name="Import", exact=True).click()
+    expect(page.get_by_test_id("alert-total")).to_have_text("2")
+    rows = page.get_by_test_id("alert-row")
+    expect(rows.nth(0)).to_have_attribute("data-rule", "BURST")  # 10:04 is newer than 02:30
+    expect(rows.nth(1)).to_have_attribute("data-rule", "NIGHT")
+    assert page.get_by_test_id("alert-user").all_inner_texts() == [hostile, "anu"]
+    expect(page.get_by_test_id("alert-reason").nth(0)).to_have_text(
+        "5 failed logins in 4 minutes from Chennai"
+    )
+    assert page.locator("main img").count() == 0
+    assert "severity" not in page.content().lower()
+    assert problems == []

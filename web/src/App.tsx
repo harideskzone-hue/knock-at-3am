@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { fetchHealth, type HealthState } from "./health";
+import { AlertsPanel } from "./AlertsPanel";
 import { ImportPanel } from "./ImportPanel";
 
 export function App() {
   const [state, setState] = useState<HealthState>({ kind: "loading" });
+  const [imported, setImported] = useState(0);
 
   const check = useCallback(async () => {
     setState({ kind: "loading" });
@@ -17,7 +19,9 @@ export function App() {
   return (
     <main>
       <h1>VIZHI</h1>
-      <p className="note">Health report and plain CSV import. Functional only.</p>
+      <p className="note">
+        Health report, plain CSV import and the alerts the three rules raise. Functional only.
+      </p>
       <section aria-live="polite" data-testid="status" data-state={state.kind}>
         {state.kind === "loading" && <p>Checking the server…</p>}
         {state.kind === "ok" && (
@@ -56,7 +60,8 @@ export function App() {
       <button type="button" onClick={() => void check()} disabled={state.kind === "loading"}>
         Check again
       </button>
-      <ImportPanel />
+      <ImportPanel onStored={() => setImported((n) => n + 1)} />
+      <AlertsPanel refresh={imported} />
     </main>
   );
 }

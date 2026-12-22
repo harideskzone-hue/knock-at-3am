@@ -19,7 +19,7 @@ type Shown = {
 };
 
 // Everything that came from a file is rendered as a React text node, never as HTML.
-export function ImportPanel() {
+export function ImportPanel({ onStored }: { onStored?: () => void }) {
   const [file, setFile] = useState<File | null>(null);
   const [keepAll, setKeepAll] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -61,7 +61,10 @@ export function ImportPanel() {
     }
     setShown({ result, rejected, events });
     setBusy(false);
-    if (!preview) void refreshPast();
+    if (!preview) {
+      void refreshPast();
+      onStored?.();
+    }
   }
 
   return (
