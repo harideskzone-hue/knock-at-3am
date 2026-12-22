@@ -748,3 +748,18 @@ footer {
     content: none;
   }
 }
+
+/* Wide alert list: the level tag and place stay on one line; names break only when too long. */
+@media (min-width: 701px) {
+  table.alerts td[data-label="Level"] {
+    white-space: nowrap;
+    width: 7.5rem;
+  }
+  table.alerts td[data-label="User"] {
+    min-width: 8rem;
+    overflow-wrap: break-word;
+  }
+  table.alerts td[data-label="Time"] {
+    width: 7rem;
+  }
+}
