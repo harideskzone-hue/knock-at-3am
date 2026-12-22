@@ -71,3 +71,25 @@ def find_break(rows: Sequence[AuditRow], expected_head: str | None = None) -> Ch
     if expected_head is not None and prev_hash != expected_head:
         return ChainBreak(len(rows), None, "latest hash differs from the saved one: rows missing")
     return None
+
+
+def check_anchor(rows: Sequence[AuditRow], length: int, head: str) -> ChainBreak | None:
+    """Compare the chain with a (length, head hash) pair saved earlier, somewhere else.
+
+    The chain may have grown since, but the first `length` rows must be exactly as saved.
+    This catches a removed last row, which the chain alone cannot see.
+    """
+    if type(length) is not int or length < 0:
+        raise ValueError("length must be a non-negative integer")
+    if length == 0:
+        if head != GENESIS:
+            raise ValueError("an empty chain's head is the genesis hash (64 zeros)")
+        return None
+    if len(head) != 64 or any(c not in "0123456789abcdef" for c in head):
+        raise ValueError("head must be 64 lower-case hex characters")
+    if len(rows) < length:
+        removed = length - len(rows)
+        return ChainBreak(len(rows), None, f"{removed} row(s) removed since the anchor was saved")
+    if rows[length - 1].hash != head:
+        return ChainBreak(length - 1, rows[length - 1].id, "history differs from the saved anchor")
+    return None
