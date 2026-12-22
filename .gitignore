@@ -11,3 +11,4 @@ web/dist/
 *.db-shm
 data/
 .DS_Store
+review/

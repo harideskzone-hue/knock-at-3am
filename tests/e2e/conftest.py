@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import signal
 import socket
 import subprocess
 import sys
@@ -68,3 +69,44 @@ def server(tmp_path: Path) -> Iterator[LiveServer]:
         yield live
     finally:
         live.stop()
+
+
+def _stop_group(process: subprocess.Popen[bytes]) -> None:
+    """Stop a command that was started in its own session, with everything it started."""
+    if process.poll() is None:
+        os.killpg(process.pid, signal.SIGTERM)
+        try:
+            process.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            os.killpg(process.pid, signal.SIGKILL)
+            process.wait()
+
+
+def port_is_open(port: int) -> bool:
+    with socket.socket() as s:
+        s.settimeout(0.5)
+        return s.connect_ex(("127.0.0.1", port)) == 0
+
+
+def start_make(target: str, env_extra: dict[str, str]) -> subprocess.Popen[bytes]:
+    env = {**os.environ, **env_extra}
+    return subprocess.Popen(  # noqa: S603
+        ["make", target],  # noqa: S607
+        cwd=REPO,
+        env=env,
+        start_new_session=True,
+    )
+
+
+@pytest.fixture
+def demo_server(tmp_path: Path) -> Iterator[LiveServer]:
+    """`make demo`, exactly as a presenter would run it."""
+    db = new_db(tmp_path)
+    port = free_port()
+    process = start_make("demo", {"VIZHI_DB": str(db), "VIZHI_PORT": str(port)})
+    live = LiveServer(process, port, db)
+    try:
+        wait_until_up(live.url, process)
+        yield live
+    finally:
+        _stop_group(process)
