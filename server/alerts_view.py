@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 
 from engine.alert_order import GUESS_AFTER_MS, Assessed, OrderInput, Placed, assess, positions
 from engine.alerts import Rule
+from engine.explain import ranking_fact
 from engine.rules import RULE_VERSION, RuleRecord, describe
 from server.alerts_store import load_places
 
@@ -159,6 +160,7 @@ class Entry:
     view: AlertView
     placed: Placed  # position is in the whole current view, worst first
     guessed_by: tuple[int, ...]
+    fact: str  # the reason with the facts that placed it, built when read, never stored
 
 
 # Every table the view reads is insert-only (update and delete are refused by triggers), so the
@@ -174,12 +176,15 @@ def state_key(conn: sqlite3.Connection) -> tuple[int, ...]:
     )
 
 
+Assessment = tuple[AlertView, Assessed, str]  # the view, its facts, its ranking fact
+
+
 @dataclass
 class SnapshotCache:
     """The last ordered view built. Rebuilt per user when the state key moves on."""
 
     key: tuple[int, ...] | None = None
-    per_user: dict[str, list[tuple[AlertView, Assessed]]] = field(default_factory=dict)
+    per_user: dict[str, list[Assessment]] = field(default_factory=dict)
     entries: list[Entry] = field(default_factory=list)
     lock: threading.Lock = field(default_factory=threading.Lock)
     rebuilds: int = 0  # users recomputed, for tests and measurements
@@ -214,7 +219,7 @@ def _touched_users(conn: sqlite3.Connection, old: tuple[int, ...]) -> set[str]:
 
 def _assess_users(
     conn: sqlite3.Connection, tz: str, users: set[str] | None
-) -> dict[str, list[tuple[AlertView, Assessed]]]:
+) -> dict[str, list[Assessment]]:
     """Facts for these users' alerts (all users when None). Facts never cross users."""
     places = load_places(conn)
     found: list[tuple[AlertView, list[RuleRecord]]] = []
@@ -226,9 +231,10 @@ def _assess_users(
     by_user: dict[str, list[tuple[AlertView, list[RuleRecord]]]] = defaultdict(list)
     for v, recs in found:
         by_user[v.user_key].append((v, recs))
-    out: dict[str, list[tuple[AlertView, Assessed]]] = {u: [] for u in users or ()}
+    out: dict[str, list[Assessment]] = {u: [] for u in users or ()}
     for u, items in by_user.items():
         inputs = []
+        nearby_of: dict[int, tuple[RuleRecord, ...]] = {}
         for v, recs in items:
             nearby: tuple[RuleRecord, ...] = ()
             if v.rule == Rule.BURST.value:
@@ -241,6 +247,7 @@ def _assess_users(
                         (u, v.first_ts, v.last_ts + GUESS_AFTER_MS),
                     )
                 )
+            nearby_of[v.id] = nearby
             inputs.append(
                 OrderInput(
                     id=v.id,
@@ -253,7 +260,22 @@ def _assess_users(
                 )
             )
         facts = {a.id: a for a in assess(inputs, places, tz)}
-        out[u] = [(v, facts[v.id]) for v, _ in items]
+        out[u] = []
+        for v, recs in items:
+            a = facts[v.id]
+            guess_ids = set(a.guessed_by)
+            guessed = [r for r in nearby_of[v.id] if r.id in guess_ids]
+            text = ranking_fact(
+                rule=Rule(v.rule),
+                reason=v.reason,
+                records=recs,
+                guessed=guessed,
+                too_fast_kmh=a.too_fast_kmh,
+                repeats=a.repeats,
+                user_name=v.user_name,
+                places=places,
+            )
+            out[u].append((v, a, text))
     return out
 
 
@@ -289,7 +311,10 @@ def ordered_snapshot(
             conn.execute("ROLLBACK")
 
 
-def _entries(per_user: dict[str, list[tuple[AlertView, Assessed]]]) -> list[Entry]:
-    views = {a.id: v for items in per_user.values() for v, a in items}
-    assessed = [a for items in per_user.values() for _, a in items]
-    return [Entry(view=views[p.id], placed=p, guessed_by=p.guessed_by) for p in positions(assessed)]
+def _entries(per_user: dict[str, list[Assessment]]) -> list[Entry]:
+    views = {a.id: (v, f) for items in per_user.values() for v, a, f in items}
+    assessed = [a for items in per_user.values() for _, a, _f in items]
+    return [
+        Entry(view=views[p.id][0], placed=p, guessed_by=p.guessed_by, fact=views[p.id][1])
+        for p in positions(assessed)
+    ]

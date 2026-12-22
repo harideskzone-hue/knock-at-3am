@@ -235,8 +235,79 @@ def test_overview_counts_and_dots(client: TestClient) -> None:
 
 def test_overview_sentence_names_the_worst(sample: TestClient) -> None:
     o = sample.get("/api/overview").json()
-    assert o["sentence"].startswith("24 alerts need reading first. Start with suresh:")
+    assert o["sentence"] == (
+        "24 High alerts from 6 people. Start with suresh: Chennai and Amsterdam within 46 minutes."
+    )
     assert [w["position"] for w in o["worst"]] == [1, 2, 3, 4, 5]
+
+
+def test_headline_singular_forms(client: TestClient) -> None:
+    post(
+        client,
+        live("mani", T0 - 5 * 3_600_000, "Chennai", True),
+        live("mani", T0 - 5 * 3_600_000 + 40 * MIN, "Amsterdam", True),
+    )  # one High (TOO_FAST)
+    assert client.get("/api/overview").json()["sentence"] == (
+        "1 High alert from 1 person. Start with mani: Chennai and Amsterdam within 40 minutes."
+    )
+    post(
+        client,
+        live("mani", T0 + 5 * 3_600_000, "Chennai", True),
+        live("mani", T0 + 5 * 3_600_000 + 30 * MIN, "Amsterdam", True),
+    )
+    assert (
+        client.get("/api/overview")
+        .json()["sentence"]
+        .startswith("2 High alerts from 1 person. Start with mani:")
+    )
+
+
+def test_headline_is_calm_without_high_alerts(client: TestClient) -> None:
+    assert client.get("/api/overview").json()["sentence"] == "No alerts yet."
+    post(client, *[live("ravi", T0 + i * MIN, "Chennai", False) for i in range(5)])  # Medium
+    assert client.get("/api/overview").json()["sentence"] == (
+        "No High alerts; 1 alert in all. "
+        "Start with ravi: 5 failed logins in 4 minutes from Chennai."
+    )
+    post(client, live("anu", T0 - 9 * 3_600_000 + 2 * 3_600_000, "Chennai", True))  # Low
+    assert (
+        client.get("/api/overview")
+        .json()["sentence"]
+        .startswith("No High alerts; 2 alerts in all. Start with ravi:")
+    )
+
+
+FIRST_FIVE_FACTS = [
+    "Logins from Chennai (1 succeeded) and Amsterdam (2 succeeded), 7,869 km apart, 3 records "
+    "within 46 minutes, would need 11,610 km/h",
+    "12 failed logins in 7 minutes from Istanbul, then a successful login from Istanbul "
+    "30 seconds later",
+    "7 failed logins in 3 minutes from Chennai, then a successful login from Chennai "
+    "30 seconds later",
+    "7 failed logins in 6 minutes from Madurai, then a successful login from Madurai "
+    "56 seconds later",
+    "7 failed logins in 7 minutes from Coimbatore, then a successful login from Coimbatore "
+    "70 seconds later",
+]
+
+
+def test_the_ranking_fact_is_in_the_list_the_overview_and_the_detail(sample: TestClient) -> None:
+    first = sample.get("/api/alerts", params={"limit": 6}).json()["items"]
+    assert [a["fact"] for a in first[:5]] == FIRST_FIVE_FACTS
+    assert first[5]["fact"].endswith(", would need 37,382 km/h. 7 alerts like this for vignesh")
+    worst = sample.get("/api/overview").json()["worst"]
+    assert [w["fact"] for w in worst] == FIRST_FIVE_FACTS
+    detail = sample.get(f"/api/alerts/{first[1]['id']}").json()
+    assert detail["fact"] == FIRST_FIVE_FACTS[1]
+
+
+def test_the_ranking_fact_is_never_stored(sample: TestClient) -> None:
+    first = sample.get("/api/alerts", params={"limit": 5}).json()["items"]
+    for a in first:
+        d = sample.get(f"/api/alerts/{a['id']}").json()
+        assert [s["reason"] for s in d["alerts"]] == d["original_reasons"]
+        for stored in d["original_reasons"]:
+            assert "then a successful login" not in stored and "would need" not in stored
 
 
 # ---- detail evidence -----------------------------------------------------------------------------

@@ -18,6 +18,7 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
 from engine.alert_order import ORDER_NOTE, ORDER_VERSION
+from engine.explain import plural
 from engine.rules import PlacePoint, km
 from server.alerts_store import FUTURE_MS, distance_not_checked, load_places
 from server.alerts_view import Entry, SnapshotCache, ordered_snapshot
@@ -45,7 +46,8 @@ class AlertItem(BaseModel):
     first_local: str
     last_local: str
     record_count: int
-    reason: str
+    reason: str  # built again from the records the alert holds now
+    fact: str  # the reason plus the facts that placed it (Phase 3.1); never stored
     position: int
     level: LevelName
     reasons: list[str]
@@ -151,6 +153,7 @@ class WorstItem(BaseModel):
     user_name: str
     last_local: str
     reason: str
+    fact: str
 
 
 class AlertCounts(BaseModel):
@@ -200,6 +203,7 @@ def _item(e: Entry, tz: str) -> AlertItem:
         last_local=_local(v.last_ts, tz),
         record_count=len(v.record_ids),
         reason=v.reason,
+        fact=e.fact,
         position=p.position,
         level=p.level,
         reasons=list(p.reasons),
@@ -241,15 +245,16 @@ def _summary(e: Entry, places: dict[int, str]) -> str:
 
 
 def overview_sentence(entries: list[Entry], places: dict[int, str]) -> str:
+    """The headline: how many High alerts from how many people, and where to start."""
     if not entries:
         return "No alerts yet."
-    high = sum(e.placed.level == "High" for e in entries)
-    first = entries[0]
+    high = [e for e in entries if e.placed.level == "High"]
+    first = entries[0]  # worst first: a High alert whenever there is one
     start = f"Start with {first.view.user_name}: {_summary(first, places)}."
     if high:
-        noun = "alert needs" if high == 1 else "alerts need"
-        return f"{high} {noun} reading first. {start}"
-    return f"No alert needs reading first. {len(entries)} in all. {start}"
+        people = len({e.view.user_key for e in high})
+        return f"{plural(len(high), 'High alert')} from {plural(people, 'person')}. {start}"
+    return f"No High alerts; {plural(len(entries), 'alert')} in all. {start}"
 
 
 def build_alert_router(db_path: Path, tz: str, cache: SnapshotCache | None = None) -> APIRouter:
@@ -492,6 +497,7 @@ def build_alert_router(db_path: Path, tz: str, cache: SnapshotCache | None = Non
                     user_name=e.view.user_name,
                     last_local=_local(e.view.last_ts, tz),
                     reason=e.view.reason,
+                    fact=e.fact,
                 )
                 for e in entries[:5]
             ],

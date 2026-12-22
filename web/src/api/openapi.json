@@ -50,6 +50,10 @@
             "title": "Company Time Zone",
             "type": "string"
           },
+          "fact": {
+            "title": "Fact",
+            "type": "string"
+          },
           "first_local": {
             "title": "First Local",
             "type": "string"
@@ -205,6 +209,7 @@
           "last_local",
           "record_count",
           "reason",
+          "fact",
           "position",
           "level",
           "reasons",
@@ -232,6 +237,10 @@
             },
             "title": "Alert Ids",
             "type": "array"
+          },
+          "fact": {
+            "title": "Fact",
+            "type": "string"
           },
           "first_local": {
             "title": "First Local",
@@ -345,6 +354,7 @@
           "last_local",
           "record_count",
           "reason",
+          "fact",
           "position",
           "level",
           "reasons",
@@ -1678,6 +1688,10 @@
       },
       "WorstItem": {
         "properties": {
+          "fact": {
+            "title": "Fact",
+            "type": "string"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -1729,7 +1743,8 @@
           "user_key",
           "user_name",
           "last_local",
-          "reason"
+          "reason",
+          "fact"
         ],
         "title": "WorstItem",
         "type": "object"

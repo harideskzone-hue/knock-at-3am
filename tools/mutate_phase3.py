@@ -84,8 +84,9 @@ MUTATIONS = [
     Mutation(
         "one rule left out (NIGHT)",
         "server/alerts_view.py",
-        "    assessed = [a for items in per_user.values() for _, a in items]",
-        '    assessed = [a for items in per_user.values() for v, a in items if v.rule != "NIGHT"]',
+        "    assessed = [a for items in per_user.values() for _, a, _f in items]",
+        "    assessed = [a for items in per_user.values() for v, a, _f in items"
+        ' if v.rule != "NIGHT"]',
         (*API, *BROWSER),
         ("tests/contract/test_api_200_companies.py",),
     ),

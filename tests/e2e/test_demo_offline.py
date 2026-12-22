@@ -57,7 +57,7 @@ def test_make_demo_offline_loads_the_sample_into_an_empty_demo_db_once(
         first = overview(live.url)
         assert first["records"] == rows
         assert first["sentence"] == (
-            "24 alerts need reading first. "
+            "24 High alerts from 6 people. "
             "Start with suresh: Chennai and Amsterdam within 46 minutes."
         )
         guard = NetworkGuard(port)

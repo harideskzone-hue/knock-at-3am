@@ -238,6 +238,8 @@ export interface components {
             alerts: components["schemas"]["StoredAlert"][];
             /** Company Time Zone */
             company_time_zone: string;
+            /** Fact */
+            fact: string;
             /** First Local */
             first_local: string;
             /** First Ts */
@@ -297,6 +299,8 @@ export interface components {
         AlertItem: {
             /** Alert Ids */
             alert_ids: number[];
+            /** Fact */
+            fact: string;
             /** First Local */
             first_local: string;
             /** First Ts */
@@ -786,6 +790,8 @@ export interface components {
         };
         /** WorstItem */
         WorstItem: {
+            /** Fact */
+            fact: string;
             /** Id */
             id: number;
             /** Last Local */
