@@ -1,6 +1,7 @@
 """Phase 3 Part E9: `make demo` with the network blocked for the whole process tree (macOS
-sandbox profile tools/no_network.sb). An empty demo database is loaded with the sample file
-through the real import; a second start does not load it again."""
+sandbox profile tools/no_network.sb; on Linux a network namespace with only loopback). An empty
+demo database is loaded with the sample file through the real import; a second start does not
+load it again."""
 
 from __future__ import annotations
 
@@ -21,8 +22,15 @@ SAMPLE = REPO / "samples" / "sample_logins.csv"
 
 
 def offline(*cmd: str) -> list[str]:
-    # macOS only (the target machine); elsewhere this fails loudly instead of skipping
-    return ["sandbox-exec", "-f", str(PROFILE), *cmd]
+    """The command with every outbound connection refused except loopback. macOS (the target
+    machine): the sandbox profile. Linux (CI): a new network namespace holding only loopback.
+    Anywhere else this fails loudly instead of skipping."""
+    if sys.platform == "darwin":
+        return ["sandbox-exec", "-f", str(PROFILE), *cmd]
+    if sys.platform.startswith("linux"):
+        up_lo = 'ip link set lo up && exec "$@"'
+        return ["unshare", "--user", "--map-root-user", "--net", "sh", "-c", up_lo, "sh", *cmd]
+    raise RuntimeError(f"no way to block the network on {sys.platform}")
 
 
 def overview(url: str) -> dict[str, object]:

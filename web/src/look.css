@@ -25,9 +25,12 @@
   --focus: #3f37b8;
   --round: 16px;
   --lift: 0 1px 2px rgb(20 24 42 / 4%), 0 4px 14px rgb(20 24 42 / 4%);
+  /* "Liberation Sans" first: on Linux system-ui is often DejaVu Sans, which is so wide that the
+     five worst alerts no longer fit on a 1366x768 first screen. Macs and Windows lack it and
+     use their system font as before. */
   font-family:
-    system-ui, -apple-system, "SF Pro Display", Inter, "Segoe UI", Roboto, "Noto Sans",
-    "Noto Sans Tamil", sans-serif;
+    "Liberation Sans", system-ui, -apple-system, "SF Pro Display", Inter, "Segoe UI", Roboto,
+    "Noto Sans", "Noto Sans Tamil", sans-serif;
   font-size: 16px;
 }
 a {
