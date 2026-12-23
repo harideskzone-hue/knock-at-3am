@@ -93,3 +93,34 @@ and tag.
   is in the audit chain. K-9 tested in the engine and through the API (ravi and uma).
 - Tests: make check 1,015 passed. Offline demo 248 (24/13/211); demo-reset ok.
 - Not built: trust expiry, "smallest change that would be caught", roles (D98-D100).
+
+## Step G: Phase 9, final check (tag overnight-final) - PASSED
+
+Started at 06:13 IST, not 10:30, because A to F were done (D101).
+- make check in a clean clone of 598b6ee: setup exit 0, 1,016 passed.
+- Offline make demo three times with reset between, and three times on one database without
+  reset: 248 each time (24/13/211) (review/overnight_demo3.txt).
+- Mutations: rules 37 of 37 caught; phase 3 17 of 17 caught (one anchor moved to the Phase 5
+  line, same mutation) (review/overnight_mutate_*.txt).
+- axe and sideways scrolling on 11 screens at 1366x768 and 390 px: 22 of 22 clean
+  (review/overnight_screens/report.txt). Looking at the screenshots found four problems, all
+  fixed (D101); make check after the fixes: 1,016 passed.
+- API on the 18,761-alert database: first request after start 32.3 ms, repeated median 14.3 ms,
+  right after a live write median 99.3 ms, overview median 267.5 ms (p95 351.7, worst 676.0)
+  (review/overnight_measure_api.txt). Live: 3,000 records at 50/s, all on screen, p95 261 ms
+  (goal 500) (review/overnight_measure_live_ui.txt).
+- demo-reset refuses another VIZHI_DB and a link, leaves the target, and says when there is
+  nothing to remove (review/overnight_demo_reset.txt).
+- docs/DEMO.md written.
+
+## Still incomplete after the run
+
+- Phase 5 (D94): crowd and slow-guessing points, case bonus, evidence quality, uncertainty
+  range, tiers. The learned order's gain is small (+2.6 points on World B) and both orders are
+  far below the Isolation Forest on World B (13-16% against 55%).
+- Phase 6 (D97): case notes; no relationship graph (as asked).
+- Phase 7 (D98-D100): trust expiry, roles (map shown to everyone, made-up data only), the
+  smallest change that would be caught; new-country logins in no required alert cannot be
+  released.
+- Tests in Steps C to F were written together with the code, not each seen failing first,
+  except the link-time test in Step G.
