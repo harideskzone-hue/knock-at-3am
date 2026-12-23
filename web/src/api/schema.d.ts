@@ -38,6 +38,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Cases */
+        get: operations["list_cases_api_cases_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cases/{case_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Case */
+        get: operations["get_case_api_cases__case_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/challenge": {
         parameters: {
             query?: never;
@@ -509,6 +543,92 @@ export interface components {
             /** Uncaught */
             uncaught: number;
         };
+        /** CaseAlert */
+        CaseAlert: {
+            /** Fact */
+            fact: string;
+            /** First Local */
+            first_local: string;
+            /** Id */
+            id: number;
+            /** Last Local */
+            last_local: string;
+            /** Level */
+            level: string;
+            /** Position */
+            position: number;
+            /** Rule */
+            rule: string;
+        };
+        /** CaseDetail */
+        CaseDetail: {
+            /** Alert Count */
+            alert_count: number;
+            /** Alerts */
+            alerts: components["schemas"]["CaseAlert"][];
+            /** Company Time Zone */
+            company_time_zone: string;
+            /** First Local */
+            first_local: string;
+            /** Headline */
+            headline: string;
+            /** Id */
+            id: number;
+            /** Last Local */
+            last_local: string;
+            /** Link Ids */
+            link_ids: number[];
+            /** Links */
+            links: components["schemas"]["LinkOut"][];
+            /** Timeline */
+            timeline: components["schemas"]["TimelineRow"][];
+            /** User Key */
+            user_key: string;
+            /** User Name */
+            user_name: string;
+            /** Worst Level */
+            worst_level: string;
+            /** Worst Position */
+            worst_position: number;
+        };
+        /** CaseItem */
+        CaseItem: {
+            /** Alert Count */
+            alert_count: number;
+            /** Alerts */
+            alerts: components["schemas"]["CaseAlert"][];
+            /** First Local */
+            first_local: string;
+            /** Headline */
+            headline: string;
+            /** Id */
+            id: number;
+            /** Last Local */
+            last_local: string;
+            /** Link Ids */
+            link_ids: number[];
+            /** User Key */
+            user_key: string;
+            /** User Name */
+            user_name: string;
+            /** Worst Level */
+            worst_level: string;
+            /** Worst Position */
+            worst_position: number;
+        };
+        /** CaseList */
+        CaseList: {
+            /** Alerts Total */
+            alerts_total: number;
+            /** Items */
+            items: components["schemas"]["CaseItem"][];
+            /** Links */
+            links: components["schemas"]["LinkOut"][];
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
         /** ChallengeResult */
         ChallengeResult: {
             /** Change Runs */
@@ -830,6 +950,23 @@ export interface components {
             /** User Name */
             user_name: string;
         };
+        /** LinkOut */
+        LinkOut: {
+            /** City */
+            city: string;
+            /** Failed Logins */
+            failed_logins: number;
+            /** First Local */
+            first_local: string;
+            /** Id */
+            id: number;
+            /** Last Local */
+            last_local: string;
+            /** Reason */
+            reason: string;
+            /** Users */
+            users: string[];
+        };
         /** LiveEventRef */
         LiveEventRef: {
             /** Duplicate */
@@ -1098,6 +1235,49 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** TimelineRow */
+        TimelineRow: {
+            /** Alert Ids */
+            alert_ids: number[];
+            /** Batch Id */
+            batch_id: number;
+            /** City */
+            city: string | null;
+            /** City Raw */
+            city_raw: string;
+            /** Clock Problem */
+            clock_problem: boolean;
+            /** Device Id */
+            device_id: string | null;
+            /** Event Id */
+            event_id: string | null;
+            /** File Name */
+            file_name: string;
+            /** Id */
+            id: number;
+            /** Ip */
+            ip: string | null;
+            /** Line No */
+            line_no: number;
+            /** Local */
+            local: string;
+            /** Place Id */
+            place_id: number | null;
+            /** Raw Text */
+            raw_text: string;
+            /** Received At */
+            received_at: number;
+            /** Session Id */
+            session_id: string | null;
+            /** Success */
+            success: boolean;
+            /** Ts Utc */
+            ts_utc: number;
+            /** User Key */
+            user_key: string;
+            /** User Name */
+            user_name: string;
+        };
         /** ValidationError */
         ValidationError: {
             /** Context */
@@ -1206,6 +1386,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AlertDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_cases_api_cases_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_case_api_cases__case_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseDetail"];
                 };
             };
             /** @description Not Found */

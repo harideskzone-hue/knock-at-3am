@@ -228,3 +228,13 @@ Test paths are under `tests/`. Names with `*` stand for the whole file.
 | D6 | order-1 default; switch; both list the same alerts | `contract/test_learned_api.py` (2), `e2e/test_learned_ui.py` | done |
 | D7 | Fewer than 10 earlier logins: still learning | `unit/test_ledger.py::test_still_learning_below_ten_earlier_logins`, `contract/test_learned_api.py::test_still_learning_is_shown` | done |
 | D8 | Any error or non-finite number turns learning off with a message; rules continue | `contract/test_learned_api.py::test_a_ledger_error_turns_learning_off_and_the_rules_continue` | done |
+
+## Overnight Step E: Phase 6, cases
+
+| # | Requirement | Test | Status |
+|---|---|---|---|
+| E1 | One case groups one person's related alerts (within 6 hours) | `unit/test_cases.py` (3), `contract/test_cases_api.py::test_alerts_of_one_person_within_6_hours_are_one_case` | done |
+| E2 | Every required alert in exactly one case and still in the Alert centre | `unit/test_cases.py::test_every_alert_is_in_exactly_one_case`, `contract/test_cases_api.py::test_every_required_alert_is_in_exactly_one_case`, `e2e/test_cases_ui.py` | done |
+| E3 | Timeline and original lines | `contract/test_cases_api.py::test_a_case_page_has_the_timeline_and_original_lines`, e2e | done |
+| E4 | Suspected link: at least 3 accounts, failures, same unfamiliar city, within 6 hours, with its reason | `unit/test_cases.py` (3), `contract/test_cases_api.py` (2) | done |
+| E5 | No relationship graph; axe at both sizes | `e2e/test_cases_ui.py::test_axe_on_cases_at_both_sizes` | done |

@@ -71,3 +71,12 @@ and tag.
 - Tests: make check 983 passed.
 - Not built (D94): crowd and slow-guessing points, case bonus, evidence quality, uncertainty
   range, tiers. Tests were written with the code, not each failing first.
+
+## Step E: Phase 6, cases (tag phase6) - PASSED
+
+- Cases screen and case page; GET /api/cases and /api/cases/{id}; computed when read.
+- Sample: 248 alerts in 121 cases (23 with a High alert); one suspected link: 25 accounts
+  failing from Minsk within 48 minutes on 2026-12-11 (the planted password spray).
+- Every required alert in exactly one case (tested on the sample and 500 random alerts).
+- Tests: make check 996 passed. Offline demo 248 (24/13/211); demo-reset ok.
+- Not built (D97): case notes, case-level review.

@@ -3,6 +3,7 @@ import { AddLogin } from "./AddLogin";
 import { AlertCentre } from "./AlertCentre";
 import { AlertDetail } from "./AlertDetail";
 import { type AlertList, call } from "./api";
+import { CaseDetail, Cases } from "./Cases";
 import { Challenge } from "./Challenge";
 import { HealthStatus } from "./HealthStatus";
 import { ImportPanel } from "./ImportPanel";
@@ -13,6 +14,7 @@ import { useRoute } from "./route";
 const NAV = [
   ["overview", "#/", "Overview"],
   ["alerts", "#/alerts", "Alert centre"],
+  ["cases", "#/cases", "Cases"],
   ["import", "#/import", "Import"],
   ["add", "#/add", "Add a login"],
   ["challenge", "#/challenge", "Judge challenge"],
@@ -21,7 +23,7 @@ const NAV = [
 export function App() {
   const route = useRoute();
   const { refresh, connection } = useLive();
-  const current = route.name === "alert" ? "alerts" : route.name;
+  const current = route.name === "alert" ? "alerts" : route.name === "case" ? "cases" : route.name;
   // What exists when the page opens is not "New"; alerts created after it are.
   useEffect(() => {
     void call<AlertList>("/api/alerts?limit=1").then((r) => {
@@ -74,6 +76,8 @@ export function App() {
         )}
         {route.name === "add" && <AddLogin refresh={refresh} />}
         {route.name === "challenge" && <Challenge />}
+        {route.name === "cases" && <Cases refresh={refresh} />}
+        {route.name === "case" && <CaseDetail id={route.id} refresh={refresh} />}
       </main>
       <footer>
         <HealthStatus />

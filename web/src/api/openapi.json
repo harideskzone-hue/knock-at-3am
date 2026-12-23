@@ -686,6 +686,247 @@
         "title": "Beyond",
         "type": "object"
       },
+      "CaseAlert": {
+        "properties": {
+          "fact": {
+            "title": "Fact",
+            "type": "string"
+          },
+          "first_local": {
+            "title": "First Local",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_local": {
+            "title": "Last Local",
+            "type": "string"
+          },
+          "level": {
+            "title": "Level",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "rule",
+          "level",
+          "position",
+          "fact",
+          "first_local",
+          "last_local"
+        ],
+        "title": "CaseAlert",
+        "type": "object"
+      },
+      "CaseDetail": {
+        "properties": {
+          "alert_count": {
+            "title": "Alert Count",
+            "type": "integer"
+          },
+          "alerts": {
+            "items": {
+              "$ref": "#/components/schemas/CaseAlert"
+            },
+            "title": "Alerts",
+            "type": "array"
+          },
+          "company_time_zone": {
+            "title": "Company Time Zone",
+            "type": "string"
+          },
+          "first_local": {
+            "title": "First Local",
+            "type": "string"
+          },
+          "headline": {
+            "title": "Headline",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_local": {
+            "title": "Last Local",
+            "type": "string"
+          },
+          "link_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Link Ids",
+            "type": "array"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/LinkOut"
+            },
+            "title": "Links",
+            "type": "array"
+          },
+          "timeline": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineRow"
+            },
+            "title": "Timeline",
+            "type": "array"
+          },
+          "user_key": {
+            "title": "User Key",
+            "type": "string"
+          },
+          "user_name": {
+            "title": "User Name",
+            "type": "string"
+          },
+          "worst_level": {
+            "title": "Worst Level",
+            "type": "string"
+          },
+          "worst_position": {
+            "title": "Worst Position",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "user_key",
+          "user_name",
+          "alert_count",
+          "worst_level",
+          "worst_position",
+          "first_local",
+          "last_local",
+          "headline",
+          "alerts",
+          "link_ids",
+          "timeline",
+          "links",
+          "company_time_zone"
+        ],
+        "title": "CaseDetail",
+        "type": "object"
+      },
+      "CaseItem": {
+        "properties": {
+          "alert_count": {
+            "title": "Alert Count",
+            "type": "integer"
+          },
+          "alerts": {
+            "items": {
+              "$ref": "#/components/schemas/CaseAlert"
+            },
+            "title": "Alerts",
+            "type": "array"
+          },
+          "first_local": {
+            "title": "First Local",
+            "type": "string"
+          },
+          "headline": {
+            "title": "Headline",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_local": {
+            "title": "Last Local",
+            "type": "string"
+          },
+          "link_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Link Ids",
+            "type": "array"
+          },
+          "user_key": {
+            "title": "User Key",
+            "type": "string"
+          },
+          "user_name": {
+            "title": "User Name",
+            "type": "string"
+          },
+          "worst_level": {
+            "title": "Worst Level",
+            "type": "string"
+          },
+          "worst_position": {
+            "title": "Worst Position",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "user_key",
+          "user_name",
+          "alert_count",
+          "worst_level",
+          "worst_position",
+          "first_local",
+          "last_local",
+          "headline",
+          "alerts",
+          "link_ids"
+        ],
+        "title": "CaseItem",
+        "type": "object"
+      },
+      "CaseList": {
+        "properties": {
+          "alerts_total": {
+            "title": "Alerts Total",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CaseItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/LinkOut"
+            },
+            "title": "Links",
+            "type": "array"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "alerts_total",
+          "offset",
+          "items",
+          "links"
+        ],
+        "title": "CaseList",
+        "type": "object"
+      },
       "ChallengeResult": {
         "properties": {
           "change_runs": {
@@ -1635,6 +1876,52 @@
         "title": "LineOut",
         "type": "object"
       },
+      "LinkOut": {
+        "properties": {
+          "city": {
+            "title": "City",
+            "type": "string"
+          },
+          "failed_logins": {
+            "title": "Failed Logins",
+            "type": "integer"
+          },
+          "first_local": {
+            "title": "First Local",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_local": {
+            "title": "Last Local",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "users": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Users",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "city",
+          "users",
+          "failed_logins",
+          "first_local",
+          "last_local",
+          "reason"
+        ],
+        "title": "LinkOut",
+        "type": "object"
+      },
       "LiveEventRef": {
         "properties": {
           "duplicate": {
@@ -2404,6 +2691,159 @@
         "title": "TemplateOut",
         "type": "object"
       },
+      "TimelineRow": {
+        "properties": {
+          "alert_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Alert Ids",
+            "type": "array"
+          },
+          "batch_id": {
+            "title": "Batch Id",
+            "type": "integer"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "city_raw": {
+            "title": "City Raw",
+            "type": "string"
+          },
+          "clock_problem": {
+            "title": "Clock Problem",
+            "type": "boolean"
+          },
+          "device_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Id"
+          },
+          "event_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Id"
+          },
+          "file_name": {
+            "title": "File Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "ip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ip"
+          },
+          "line_no": {
+            "title": "Line No",
+            "type": "integer"
+          },
+          "local": {
+            "title": "Local",
+            "type": "string"
+          },
+          "place_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place Id"
+          },
+          "raw_text": {
+            "title": "Raw Text",
+            "type": "string"
+          },
+          "received_at": {
+            "title": "Received At",
+            "type": "integer"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "ts_utc": {
+            "title": "Ts Utc",
+            "type": "integer"
+          },
+          "user_key": {
+            "title": "User Key",
+            "type": "string"
+          },
+          "user_name": {
+            "title": "User Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "batch_id",
+          "line_no",
+          "raw_text",
+          "user_name",
+          "user_key",
+          "ts_utc",
+          "received_at",
+          "city_raw",
+          "city",
+          "place_id",
+          "success",
+          "event_id",
+          "ip",
+          "device_id",
+          "session_id",
+          "clock_problem",
+          "file_name",
+          "local",
+          "alert_ids"
+        ],
+        "title": "TimelineRow",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -2731,6 +3171,108 @@
           }
         },
         "summary": "Get Alert"
+      }
+    },
+    "/api/cases": {
+      "get": {
+        "operationId": "list_cases_api_cases_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Cases"
+      }
+    },
+    "/api/cases/{case_id}": {
+      "get": {
+        "operationId": "get_case_api_cases__case_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "title": "Case Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Case"
       }
     },
     "/api/challenge": {
