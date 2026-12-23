@@ -205,3 +205,13 @@ Test paths are under `tests/`. Names with `*` stand for the whole file.
 | B6 | 200 random scenarios: rules column equals the slow checker; each run under 2 s | `contract/test_challenge_api.py::test_200_random_scenarios_equal_the_slow_checker` | done (158 caught, 42 quiet, slowest 216 ms) |
 | B7 | Keyboard, 390 px, hostile names, axe | `e2e/test_challenge_ui.py` | done |
 | B8 | "Five people who have never seen it finish unaided" (blueprint gate) | not testable overnight | not done |
+
+## Overnight Step C: Phase 4, evaluation lab
+
+| # | Requirement | Test | Status |
+|---|---|---|---|
+| C1 | Made-up companies, labelled attacks, honest travel, VPN, night work, forgotten passwords | `evals/test_evals.py::test_worlds_are_fixed_and_different` | done |
+| C2 | World A and World B with different behaviour, separate fixed seeds | same | done |
+| C3 | Labels never reach the engine | `::test_records_carry_no_label`, `::test_rankings_do_not_change_when_the_labels_do` | done |
+| C4 | order-1, newest first, Isolation Forest (past only), 5 cases a week, precision, recall, 95% company resampling | `::test_the_forest_sees_only_the_past`, `::test_one_command_writes_the_results` | done |
+| C5 | One command writes evals/results.json; World C not run, said so | `make eval`; `results.json` "world_C" | done |

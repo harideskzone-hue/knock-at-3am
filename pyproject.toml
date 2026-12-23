@@ -28,11 +28,14 @@ select = ["E", "F", "I", "B", "UP", "S", "SIM"]
 # SQL there is built only from module constants (the skipped-row marker), never request data.
 "server/api_ingest.py" = ["S608"]
 "tools/**" = ["S603", "S607"]
+# The evaluation lab makes made-up data from fixed seeds: nothing there is secret.
+"evals/**" = ["S311"]
+"tests/evals/**" = ["S101", "S311"]
 
 [tool.mypy]
 python_version = "3.12"
 strict = true
-files = ["engine", "server", "tools", "tests"]
+files = ["engine", "server", "tools", "tests", "evals"]
 
 [dependency-groups]
 dev = [

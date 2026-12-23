@@ -1,0 +1,282 @@
+{
+  "what": "Phase 4 evaluation lab: made-up companies, top 5 cases read a week, weeks 2-4",
+  "seeds": {
+    "A": 20261101,
+    "B": 20261202
+  },
+  "companies_per_world": 200,
+  "budget_cases_per_week": 5,
+  "code_fingerprint": "8631cfef7480c0d4",
+  "world_C": "not run: no separately written generator exists yet (blueprint section 11)",
+  "notes": [
+    "World A is for tuning; World B is a second generator with different behaviour and attack families. Both were written by the same author: World B is not independent.",
+    "Labels never reach a system: rankers get the records only.",
+    "Isolation Forest is trained only on records before the week it ranks, with features from each person's earlier records only.",
+    "An attack is visible if a record differs from the person's past 30 days in city, hour band, speed or failures; every attack is counted, visible or not.",
+    "Intervals: 95%, 1,000 resamples of whole companies."
+  ],
+  "worlds": {
+    "A": {
+      "records": 119736,
+      "attacks": 600,
+      "harmless_planted": {
+        "VPN": 410,
+        "forgotten password": 253,
+        "night work": 771,
+        "trip abroad": 333
+      },
+      "systems": [
+        {
+          "system": "order-1 (three rules, fixed order)",
+          "attacks_found_share": {
+            "value": 0.5967,
+            "ci95": [
+              0.555,
+              0.635
+            ]
+          },
+          "recall_visible": {
+            "value": 0.75,
+            "ci95": [
+              0.711,
+              0.7877
+            ]
+          },
+          "precision": {
+            "value": 0.3358,
+            "ci95": [
+              0.3116,
+              0.3611
+            ]
+          },
+          "counts": {
+            "read": 1769,
+            "read_hit": 594,
+            "attacks": 600,
+            "found": 358,
+            "visible": 468,
+            "visible_found": 351
+          },
+          "found_by_family": {
+            "copycat": "2 of 126",
+            "night thief own city": "98 of 118",
+            "slow thief": "36 of 118",
+            "spray": "92 of 107",
+            "takeover": "130 of 131"
+          }
+        },
+        {
+          "system": "newest first (three rules)",
+          "attacks_found_share": {
+            "value": 0.595,
+            "ci95": [
+              0.5583,
+              0.6333
+            ]
+          },
+          "recall_visible": {
+            "value": 0.7479,
+            "ci95": [
+              0.7121,
+              0.7859
+            ]
+          },
+          "precision": {
+            "value": 0.3301,
+            "ci95": [
+              0.3075,
+              0.3549
+            ]
+          },
+          "counts": {
+            "read": 1769,
+            "read_hit": 584,
+            "attacks": 600,
+            "found": 357,
+            "visible": 468,
+            "visible_found": 350
+          },
+          "found_by_family": {
+            "copycat": "2 of 126",
+            "night thief own city": "107 of 118",
+            "slow thief": "33 of 118",
+            "spray": "94 of 107",
+            "takeover": "121 of 131"
+          }
+        },
+        {
+          "system": "Isolation Forest (past only)",
+          "attacks_found_share": {
+            "value": 0.5333,
+            "ci95": [
+              0.495,
+              0.5717
+            ]
+          },
+          "recall_visible": {
+            "value": 0.6795,
+            "ci95": [
+              0.6407,
+              0.7152
+            ]
+          },
+          "precision": {
+            "value": 0.333,
+            "ci95": [
+              0.3033,
+              0.3643
+            ]
+          },
+          "counts": {
+            "read": 3000,
+            "read_hit": 999,
+            "attacks": 600,
+            "found": 320,
+            "visible": 468,
+            "visible_found": 318
+          },
+          "found_by_family": {
+            "copycat": "0 of 126",
+            "night thief own city": "17 of 118",
+            "slow thief": "73 of 118",
+            "spray": "100 of 107",
+            "takeover": "130 of 131"
+          }
+        }
+      ]
+    },
+    "B": {
+      "records": 140988,
+      "attacks": 581,
+      "harmless_planted": {
+        "VPN": 2221,
+        "forgotten password": 384,
+        "night shift": 849,
+        "trip abroad": 814
+      },
+      "systems": [
+        {
+          "system": "order-1 (three rules, fixed order)",
+          "attacks_found_share": {
+            "value": 0.1325,
+            "ci95": [
+              0.1032,
+              0.1632
+            ]
+          },
+          "recall_visible": {
+            "value": 0.1656,
+            "ci95": [
+              0.1332,
+              0.1987
+            ]
+          },
+          "precision": {
+            "value": 0.0268,
+            "ci95": [
+              0.0208,
+              0.0326
+            ]
+          },
+          "counts": {
+            "read": 2952,
+            "read_hit": 79,
+            "attacks": 581,
+            "found": 77,
+            "visible": 465,
+            "visible_found": 77
+          },
+          "found_by_family": {
+            "copycat": "0 of 84",
+            "late hijack": "17 of 105",
+            "near-country thief": "14 of 96",
+            "night thief own city": "8 of 95",
+            "slow guessing": "20 of 104",
+            "stuffing at dawn": "18 of 97"
+          }
+        },
+        {
+          "system": "newest first (three rules)",
+          "attacks_found_share": {
+            "value": 0.0448,
+            "ci95": [
+              0.0276,
+              0.063
+            ]
+          },
+          "recall_visible": {
+            "value": 0.0495,
+            "ci95": [
+              0.0284,
+              0.0714
+            ]
+          },
+          "precision": {
+            "value": 0.0091,
+            "ci95": [
+              0.0054,
+              0.0132
+            ]
+          },
+          "counts": {
+            "read": 2952,
+            "read_hit": 27,
+            "attacks": 581,
+            "found": 26,
+            "visible": 465,
+            "visible_found": 23
+          },
+          "found_by_family": {
+            "copycat": "0 of 84",
+            "late hijack": "1 of 105",
+            "near-country thief": "1 of 96",
+            "night thief own city": "17 of 95",
+            "slow guessing": "4 of 104",
+            "stuffing at dawn": "3 of 97"
+          }
+        },
+        {
+          "system": "Isolation Forest (past only)",
+          "attacks_found_share": {
+            "value": 0.5491,
+            "ci95": [
+              0.5071,
+              0.5901
+            ]
+          },
+          "recall_visible": {
+            "value": 0.686,
+            "ci95": [
+              0.6432,
+              0.7265
+            ]
+          },
+          "precision": {
+            "value": 0.285,
+            "ci95": [
+              0.2557,
+              0.315
+            ]
+          },
+          "counts": {
+            "read": 3000,
+            "read_hit": 855,
+            "attacks": 581,
+            "found": 319,
+            "visible": 465,
+            "visible_found": 319
+          },
+          "found_by_family": {
+            "copycat": "0 of 84",
+            "late hijack": "78 of 105",
+            "near-country thief": "52 of 96",
+            "night thief own city": "0 of 95",
+            "slow guessing": "92 of 104",
+            "stuffing at dawn": "97 of 97"
+          }
+        }
+      ]
+    }
+  },
+  "seconds": 100.0
+}

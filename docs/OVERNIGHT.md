@@ -35,3 +35,21 @@ and tag.
 - Incomplete: the blueprint's gate "five people who have never seen it finish unaided" cannot be
   run overnight. "Records arrive live" is not animated: the run returns all at once (about 40
   ms). The blind-spot cell is Step F's.
+
+## Step C: Phase 4, evaluation lab (tag phase4) - PASSED (results are weak and reported as measured)
+
+- `make eval` (= `uv run python -m evals.run`) writes `evals/results.json` in 100 s: 200
+  made-up companies per world, top 5 cases read a week in weeks 2 to 4, 95% intervals from
+  1,000 resamples of whole companies. Code fingerprint 8631cfef7480c0d4.
+- World A (119,736 records, 600 attacks): order-1 finds 59.7% of attacks (55.5 to 63.5),
+  visible recall 75.0%, precision 33.6%; newest first 59.5% (55.8 to 63.3), precision 33.0%;
+  Isolation Forest 53.3% (49.5 to 57.2), precision 33.3%.
+- World B (140,988 records, 581 attacks; night shifts, more VPN): order-1 finds only 13.3% (10.3
+  to 16.3), precision 2.7%; newest first 4.5%; Isolation Forest 54.9% (50.7 to 59.0),
+  precision 28.5%. The night-shift and VPN alerts fill the 5 weekly reads in World B. These
+  numbers are far below the blueprint's design-study figures and the 95% goals.
+- World C is not run (no separate author); results.json says so. Both worlds have one author,
+  so World B is not independent.
+- Isolation Forest is written in plain Python (D92): scikit-learn and numpy are not installed.
+- Tests: make check 963 passed; tests/evals (6). Honest note: these tests were written together with the code, not
+  each one failing first.

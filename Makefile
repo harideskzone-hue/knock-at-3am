@@ -24,6 +24,10 @@ demo: build
 	@echo "VIZHI demo: http://127.0.0.1:$${VIZHI_PORT:-8765}  (Ctrl-C to stop)"
 	uv run python tools/demo.py
 
+# Evaluation lab (Phase 4): writes evals/results.json. Made-up companies only.
+eval:
+	uv run python -m evals.run
+
 # Deletes data/demo.db only; refuses any other path.
 demo-reset:
 	uv run python tools/demo.py reset
