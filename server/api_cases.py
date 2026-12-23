@@ -15,10 +15,10 @@ from pydantic import BaseModel, Field
 
 from engine.cases import (
     CASE_GAP_MS,
-    LINK_MIN_ACCOUNTS,
     AlertSpan,
     Link,
     group_cases,
+    link_reason,
     suspected_links,
 )
 from engine.rules import RuleRecord
@@ -144,13 +144,7 @@ def build_cases_router(db_path: Path, tz: str, cache: SnapshotCache) -> APIRoute
                 LinkOut(
                     id=i, city=city, users=list(k.users), failed_logins=len(k.record_ids),
                     first_local=first, last_local=last, first_ts=k.first_ts, last_ts=k.last_ts,
-                    reason=(
-                        f"Suspected shared source: {len(k.users)} accounts "
-                        f"({', '.join(k.users)}) had failed logins from {city}, a city new to "
-                        f"each of them, within 6 hours ({first} to {last} company time). "
-                        f"At least {LINK_MIN_ACCOUNTS} accounts are needed. This is not proof: "
-                        "each person keeps their own alerts and levels."
-                    ),
+                    reason=link_reason(k.users, city, first, last),
                 )
             )  # fmt: skip
         return out

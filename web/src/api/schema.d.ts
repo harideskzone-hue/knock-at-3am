@@ -1183,7 +1183,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "alert" | "notice";
+            kind: "alert" | "notice" | "link";
             /** Last Ts */
             last_ts: number;
             /** Level */

@@ -53,7 +53,16 @@ The Overview never reloads; it updates live. This is the stage-demo test
    A review never removes or lowers an alert. "It was them" lets a new country teach that person
    only.
 8. **Judge challenge**: a judge builds an attack, guesses caught or quiet, and runs it through
-   the real engine on a temporary copy.
+   the real engine on a temporary copy. The four templates:
+   - **Takeover**: both columns Caught (burst of failed logins and two far-apart cities, both
+     High); the new-country notice says it is also in a required alert.
+   - **Slow thief**: three rules Quiet; Vizhi Caught by the new-country notice.
+   - **Many accounts**: three rules Quiet; Vizhi Caught as a **suspected shared source**:
+     4 accounts with failed logins from Lagos within minutes. It is labelled "Suspected", never
+     proof, and raises no alert. With 2 accounts it stays quiet (a link needs at least 3), and
+     the page lists the smallest single change that would be caught.
+   - **Honest business trip**: three rules Quiet; Vizhi flags it, and the page says this is a
+     false alarm that asking the person closes.
 
 ## If something fails
 

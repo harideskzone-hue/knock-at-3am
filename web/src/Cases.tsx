@@ -140,7 +140,7 @@ function Links({ links }: { links: LinkOut[] }) {
       <ul>
         {links.map((k) => (
           <li key={k.id} data-testid="link">
-            <strong>Suspected</strong> · {k.city} · {k.users.join(", ")}
+            <strong>Suspected</strong> · {k.city} · {plural(k.users.length, "account")}
             <p>{k.reason}</p>
           </li>
         ))}
@@ -176,7 +176,9 @@ export function Cases({ refresh }: { refresh: number }) {
                 <tr>
                   <th scope="col">Worst level</th>
                   <th scope="col">Person</th>
-                  <th scope="col">Alerts</th>
+                  <th scope="col" className="nowrap">
+                    Alerts
+                  </th>
                   <th scope="col">From - to</th>
                   <th scope="col">Worst alert</th>
                 </tr>
@@ -260,7 +262,9 @@ export function CaseDetail({ id, refresh }: { id: number; refresh: number }) {
                   <th scope="col">Time ({got.value.company_time_zone})</th>
                   <th scope="col">City</th>
                   <th scope="col">Result</th>
-                  <th scope="col">Alerts</th>
+                  <th scope="col" className="nowrap">
+                    Alerts
+                  </th>
                   <th scope="col">Original line, exactly as received</th>
                 </tr>
               </thead>

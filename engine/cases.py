@@ -99,3 +99,13 @@ def suspected_links(records: Iterable[RuleRecord]) -> list[Link]:
             else:
                 i += 1
     return sorted(out, key=lambda k: (k.first_ts, k.place_id))
+
+
+def link_reason(users: Sequence[str], city: str, first_local: str, last_local: str) -> str:
+    """The plain words for a suspected link: always "suspected", never proof."""
+    return (
+        f"Suspected shared source: {len(users)} accounts ({', '.join(users)}) had failed logins "
+        f"from {city}, a city new to each of them, within 6 hours ({first_local} to "
+        f"{last_local} company time). At least {LINK_MIN_ACCOUNTS} accounts are needed. This is "
+        "not proof: each person keeps their own alerts and levels."
+    )

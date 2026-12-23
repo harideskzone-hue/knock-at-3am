@@ -16,7 +16,7 @@ from tests.e2e.test_phase3_ui import AXE, SIZES, axe, get, load_sample, start
 EXPECT = {  # template: (three rules alone, Vizhi)
     "takeover": ("Caught", "Caught"),
     "slow-thief": ("Quiet", "Caught"),
-    "many-accounts": ("Quiet", "Quiet"),
+    "many-accounts": ("Quiet", "Caught"),  # Vizhi: a suspected shared source (Lagos)
     "honest-trip": ("Quiet", "Caught"),
 }
 
@@ -64,13 +64,26 @@ def test_every_template_by_keyboard(sample: LiveServer, page: Page, key: str) ->
         expect(page.get_by_test_id("honest-note")).to_contain_text("a false alarm")
     else:
         expect(page.get_by_test_id("honest-note")).to_have_count(0)
+    expect(page.get_by_test_id("changes")).to_have_count(0)  # Vizhi caught all four
+    vcol = page.get_by_test_id("col-vizhi")
     if key == "many-accounts":
-        expect(page.get_by_test_id("change").first).to_be_visible()
-        expect(page.get_by_test_id("changes")).to_contain_text(
-            "With 5 failed tries instead of 3: caught by burst of failed logins."
-        )
-    else:
-        expect(page.get_by_test_id("changes")).to_have_count(0)
+        expect(page.get_by_test_id("col-rules")).to_contain_text("Nothing raised.")
+        link = vcol.get_by_test_id("raised")
+        expect(link).to_have_count(1)
+        expect(link).to_contain_text("Suspected shared source (not proof)")
+        expect(link).to_contain_text("Suspected shared source: 4 accounts")
+        expect(link).to_contain_text("failed logins from Lagos")
+    if key == "takeover":
+        expect(vcol).to_contain_text("Also in a required alert.")
+        expect(vcol).not_to_contain_text("No required rule caught this")
+        expect(vcol).to_contain_text("Also found by another rule: logins from two far-apart cities")
+    expect(page.locator("main")).not_to_contain_text("Also part of")
+    expect(page.get_by_test_id("vizhi-includes")).to_have_text(
+        "Vizhi is the three required rules, the fixed new-country check and suspected shared "
+        "sources (3 or more accounts with failed logins from one city new to each, within 6 "
+        "hours; suspected, never proof). Ran in "
+        + page.get_by_test_id("vizhi-includes").inner_text().split("Ran in ")[1]
+    )
     if key == "takeover":
         col = page.get_by_test_id("col-rules")
         expect(col.get_by_test_id("raised")).to_have_count(2)
@@ -128,3 +141,18 @@ def test_axe_on_the_challenge_at_both_sizes(sample: LiveServer, browser: Browser
             assert axe(page) == [], size
         finally:
             ctx.close()
+
+
+def test_the_change_search_says_its_runs_plainly(sample: LiveServer, page: Page) -> None:
+    page.set_viewport_size(SIZES[0])  # type: ignore[arg-type]
+    open_challenge(page, sample.url)
+    page.get_by_test_id("template-many-accounts").click()
+    page.get_by_label("Accounts").fill("2")
+    page.get_by_role("radio", name="Quiet", exact=True).check()
+    page.get_by_role("button", name="Run it").click()
+    expect(page.get_by_test_id("changes")).to_be_visible(timeout=10_000)
+    text = page.get_by_test_id("changes").inner_text()
+    import re
+
+    assert re.search(r"one setting changed \(\d+ runs\)\.", text), text
+    assert "( " not in text

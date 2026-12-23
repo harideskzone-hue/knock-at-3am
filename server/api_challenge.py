@@ -54,7 +54,7 @@ class TemplateOut(BaseModel):
 
 
 class RaisedOut(BaseModel):
-    kind: Literal["alert", "notice"]
+    kind: Literal["alert", "notice", "link"]
     rule: str
     level: str | None
     user_name: str
@@ -91,7 +91,7 @@ class ChallengeResult(BaseModel):
     lines: list[LineOut]
     rejected: list[str]
     rules: Column  # three rules alone
-    vizhi: Column  # the three rules and new-country-1
+    vizhi: Column  # the three rules, new-country-1 and suspected shared sources
     changes: list[ChangeOut]  # only when Vizhi stayed quiet: one per setting, smallest found
     change_runs: int
     took_ms: float
@@ -129,7 +129,9 @@ def build_challenge_router(db_path: Path, tz: str) -> APIRouter:
             lines=[LineOut.model_validate(x, from_attributes=True) for x in o.lines],
             rejected=o.rejected,
             rules=Column(caught=o.rules_caught, raised=[out(r) for r in o.rules]),
-            vizhi=Column(caught=o.vizhi_caught, raised=[out(r) for r in [*o.rules, *o.notices]]),
+            vizhi=Column(
+                caught=o.vizhi_caught, raised=[out(r) for r in [*o.rules, *o.notices, *o.links]]
+            ),
             changes=[ChangeOut(setting=a, words=b, caught_by=c) for a, b, c in o.changes],
             change_runs=o.change_runs,
             took_ms=round(o.took_ms, 1),

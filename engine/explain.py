@@ -107,6 +107,11 @@ def _also_plain(reason: str) -> str:
     return f"Also found by {'another rule' if len(codes) == 1 else 'other rules'}: {words}"
 
 
+def plain_reason(reason: str) -> str:
+    """One order-1 reason as the alert page says it."""
+    return _also_plain(reason) if reason.startswith(ALSO_START) else reason
+
+
 FAST_REASON_START = "Would need "
 
 

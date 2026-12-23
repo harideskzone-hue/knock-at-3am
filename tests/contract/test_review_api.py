@@ -176,3 +176,17 @@ def test_the_map_matches_the_engine_cell_by_cell_and_is_fast(
             assert (cell["state"], cell["rules"]) == (state, list(rules)), (user, cell)
     assert slowest < 1000, slowest
     assert sample.get("/api/people/nobody").status_code == 404
+
+
+def test_the_map_works_for_a_login_on_the_last_day_there_is(db_path: Path) -> None:
+    seeded_db(db_path)
+    with TestClient(create_app(db_path), base_url=BASE) as c:
+        rows = [live("far", NOON - k * DAY, "Chennai", True) for k in range(3)]
+        rows.append(live("far", 253_402_214_400_000 - 2 * H, "Chennai", True))  # 9999-12-31
+        r = c.post("/api/events", content=json.dumps(rows), headers=JSON)
+        assert r.status_code == 201, r.text
+        m = c.get("/api/people/far")
+        assert m.status_code == 200, m.text
+        body = m.json()
+        assert body["day_local"] == "9999-12-31"
+        assert len(body["cells"]) == 48 * len(body["rows"]) > 0

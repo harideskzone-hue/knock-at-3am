@@ -14,7 +14,7 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Final, Literal
 
 from engine.new_country import new_country_notices
@@ -70,7 +70,9 @@ def choose_rows(
 
 def hypothetical_day(records: Sequence[RuleRecord], tz: str) -> datetime:
     last = max(r.ts_utc for r in records)
-    day = datetime.fromtimestamp(last / 1000, _zone(tz)).date() + timedelta(days=1)
+    day = datetime.fromtimestamp(last / 1000, _zone(tz)).date()
+    if day < date.max:  # on 9999-12-31 there is no later day: use that one
+        day += timedelta(days=1)
     return datetime.combine(day, time(0, 30), _zone(tz))
 
 

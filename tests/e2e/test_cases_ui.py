@@ -58,3 +58,23 @@ def test_axe_on_cases_at_both_sizes(sample: LiveServer, browser: Browser) -> Non
                 assert axe(page) == [], (size, path)
         finally:
             ctx.close()
+
+
+def test_the_alerts_heading_and_the_link_names(sample: LiveServer, page: Page) -> None:
+    for size in SIZES:
+        page.set_viewport_size(size)  # type: ignore[arg-type]
+        page.goto(sample.url + "/#/cases")
+        expect(page.get_by_test_id("case-table")).to_be_visible()
+        if size == SIZES[0]:
+            th = page.get_by_role("columnheader", name="Alerts", exact=True)
+            lines = th.evaluate(
+                "e => { const r = document.createRange(); r.selectNodeContents(e);"
+                " return new Set([...r.getClientRects()].map(x => Math.round(x.top))).size }"
+            )
+            assert lines == 1, "the Alerts heading broke onto two lines"
+        link = page.get_by_test_id("link")
+        expect(link).to_have_count(1)
+        text = link.inner_text()
+        api = get(sample, "/api/cases?limit=1")["links"][0]
+        for name in api["users"]:
+            assert text.count(name + ",") + text.count(name + ")") == 1, name

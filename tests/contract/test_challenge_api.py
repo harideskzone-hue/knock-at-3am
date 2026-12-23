@@ -106,18 +106,60 @@ def test_the_slow_thief_is_quiet_for_the_rules_and_caught_by_vizhi(
     assert o["took_ms"] < 2000
 
 
-def test_many_accounts_stay_quiet_and_the_smallest_changes_are_found(
+def test_many_accounts_is_quiet_for_the_rules_and_a_suspected_link_for_vizhi(
     sample: tuple[TestClient, Path],
 ) -> None:
     c, _ = sample
     o = run(c, template(c, "many-accounts")["scenario"])
-    assert not o["rules"]["caught"] and not o["vizhi"]["caught"]
+    assert not o["rules"]["caught"] and o["rules"]["raised"] == []
+    assert o["vizhi"]["caught"]
+    (link,) = o["vizhi"]["raised"]
+    assert link["kind"] == "link" and link["rule"] == "suspected-link"
+    assert link["text"].startswith("Suspected shared source: 4 accounts (")
+    assert "failed logins from Lagos" in link["text"] and "not proof" in link["text"]
+    assert link["records"] == 12  # three failed tries on each of four accounts
+    assert o["changes"] == [] and o["change_runs"] == 0  # Vizhi caught it: no search
+    assert o["took_ms"] < 2000
+
+
+def test_the_change_search_counts_a_suspected_link(sample: tuple[TestClient, Path]) -> None:
+    from server.challenge import Outcome, Raised, _by
+
+    c, _ = sample
+    s = {**template(c, "many-accounts")["scenario"], "accounts": 2}
+    o = run(c, s)
+    assert not o["vizhi"]["caught"]  # two accounts are not enough for a link
+    assert o["vizhi"]["raised"] == [] and o["change_runs"] > 0
     changes = {x["setting"]: x for x in o["changes"]}
-    assert changes["failed_tries"]["words"] == "5 failed tries instead of 3"
     assert changes["failed_tries"]["caught_by"] == ["burst of failed logins"]
-    assert changes["ends_with_success"]["caught_by"] == ["new country"]
-    assert 0 < o["change_runs"] <= 40
-    assert o["took_ms"] < 2000 and o["took_ms"] + o["change_search_ms"] < 4000
+    link = Raised("link", "suspected-link", None, "a, b, c", "Suspected ...", (), "", 0, 0, 9)
+    found = Outcome([], [], [], [], links=[link])
+    assert found.vizhi_caught and not found.rules_caught  # what the search asks of every run
+    assert _by(found) == ["suspected shared source"]
+
+
+def test_a_notice_says_when_a_required_alert_holds_its_login(
+    sample: tuple[TestClient, Path],
+) -> None:
+    c, _ = sample
+    o = run(c, template(c, "takeover")["scenario"])
+    notices = [r for r in o["vizhi"]["raised"] if r["kind"] == "notice"]
+    assert notices and all("Also in a required alert." in n["text"] for n in notices)
+    assert all("No required rule caught this" not in n["text"] for n in notices)
+    quiet = run(c, template(c, "slow-thief")["scenario"])
+    (n,) = quiet["vizhi"]["raised"]
+    assert "No required rule caught this." in n["text"]
+
+
+def test_reasons_use_the_plain_words_of_the_alert_page(sample: tuple[TestClient, Path]) -> None:
+    c, _ = sample
+    o = run(c, template(c, "takeover")["scenario"])
+    reasons = [x for r in o["vizhi"]["raised"] for x in r["reasons"]]
+    assert reasons, "takeover has two alerts with reasons"
+    assert not any("Also part of" in x or "TWO_CITY" in x or "BURST" in x or "NIGHT" in x
+                   for x in reasons)  # fmt: skip
+    assert "Also found by another rule: logins from two far-apart cities" in reasons
+    assert "Also found by another rule: a burst of failed logins" in reasons
 
 
 def test_the_honest_trip_is_flagged_and_the_api_says_it_is_a_template_of_an_honest_trip(

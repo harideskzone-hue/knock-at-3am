@@ -3,8 +3,9 @@ on a temporary copy of the database. The main database is only read (SQLite's ba
 consistent snapshot); every write goes to the copy, which is deleted afterwards (D87).
 
 "Three rules alone" is the required alerts that hold a scenario record. "Vizhi" is those plus
-the new-country-1 notices on a scenario record. Nothing is hard-coded: each answer is read back
-from the copy after the import."""
+the new-country-1 notices on a scenario record and the suspected shared sources (engine/cases.py)
+that hold a scenario record; a link is only "suspected", never proof. Nothing is hard-coded:
+each answer is read back from the copy after the import."""
 
 from __future__ import annotations
 
@@ -20,7 +21,9 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from engine.alerts import Rule
+from engine.cases import link_reason, suspected_links
 from engine.events import make_user_key
+from engine.explain import plain_reason
 from engine.new_country import new_country_notices, notice_text
 from engine.rules import RuleRecord
 from engine.scenario import Change, Scenario, account_names, rows, single_changes
@@ -33,8 +36,8 @@ MAX_CHANGE_RUNS = 40  # runs spent looking for the smallest change that would be
 
 @dataclass(frozen=True, slots=True)
 class Raised:
-    kind: str  # "alert" or "notice"
-    rule: str  # BURST, TWO_CITY, NIGHT or new-country-1
+    kind: str  # "alert", "notice" or "link"
+    rule: str  # BURST, TWO_CITY, NIGHT, new-country-1 or suspected-link
     level: str | None  # High, Medium or Low; None for a notice
     user_name: str
     text: str  # the ranking fact, or the notice text
@@ -61,6 +64,7 @@ class Outcome:
     rejected: list[str]  # "line N: reason"
     rules: list[Raised]  # three rules alone
     notices: list[Raised]  # new-country-1
+    links: list[Raised] = field(default_factory=list)  # suspected shared sources
     took_ms: float = 0.0
     changes: list[tuple[str, str, list[str]]] = field(default_factory=list)  # setting, words, by
     change_runs: int = 0
@@ -72,7 +76,7 @@ class Outcome:
 
     @property
     def vizhi_caught(self) -> bool:
-        return bool(self.rules or self.notices)
+        return bool(self.rules or self.notices or self.links)
 
 
 def scenario_csv(s: Scenario) -> bytes:
@@ -114,12 +118,15 @@ def _run_on(copy: Path, s: Scenario, tz: str) -> Outcome:
         new_ids = {r["id"] for r in ev}
         users = {make_user_key(n) for n in account_names(s)}
         rules: list[Raised] = []
+        in_alert: set[int] = set()  # records held by a required alert in this run
         for assessments in assess_users(conn, tz, users).values():
             for view, placed, fact in assessments:
+                in_alert.update(view.record_ids)
                 if new_ids.isdisjoint(view.record_ids):
                     continue
+                reasons = tuple(plain_reason(x) for x in placed.reasons)
                 rules.append(
-                    Raised("alert", view.rule, placed.level, view.user_name, fact, placed.reasons,
+                    Raised("alert", view.rule, placed.level, view.user_name, fact, reasons,
                            view.user_key, view.first_ts, view.last_ts, len(view.record_ids))
                 )  # fmt: skip
         rules.sort(key=lambda r: (("High", "Medium", "Low").index(r.level or "Low"), r.rule))
@@ -140,10 +147,30 @@ def _run_on(copy: Path, s: Scenario, tz: str) -> Outcome:
             row = by_id[n.event_id]
             city = row["place_city"] or row["city_raw"]
             text = notice_text(user_name=row["user_name"], country=n.country, city=city,
-                               earlier=n.earlier, caught=False)  # fmt: skip
+                               earlier=n.earlier,
+                               caught=n.event_id in in_alert)  # fmt: skip
             notices.append(
                 Raised("notice", "new-country-1", None, row["user_name"], text, (), n.user_key,
                        n.ts_utc, n.ts_utc, 1)
+            )  # fmt: skip
+        everyone = [
+            RuleRecord(r[0], r[1], r[2], r[3], bool(r[4]), r[5])
+            for r in conn.execute(
+                "SELECT id, user_key, ts_utc, place_id, success, city_raw FROM event"
+                " WHERE success = 0 OR place_id IS NOT NULL"
+            )
+        ]
+        cities = {r[0]: r[1] for r in conn.execute("SELECT id, city FROM place")}
+        links = []
+        for k in suspected_links(everyone):
+            mine = new_ids.intersection(k.record_ids)
+            if not mine:
+                continue
+            city = cities.get(k.place_id, "?")
+            text = link_reason(k.users, city, _local(k.first_ts, tz), _local(k.last_ts, tz))
+            links.append(
+                Raised("link", "suspected-link", None, ", ".join(k.users), text, (), "",
+                       k.first_ts, k.last_ts, len(k.record_ids))
             )  # fmt: skip
         lines = [
             Line(
@@ -158,7 +185,7 @@ def _run_on(copy: Path, s: Scenario, tz: str) -> Outcome:
         ]
     finally:
         conn.close()
-    return Outcome(lines, rejected, rules, notices)
+    return Outcome(lines, rejected, rules, notices, links=links)
 
 
 def _local(ts: int, tz: str) -> str:
@@ -198,8 +225,9 @@ def run_challenge(main_db: Path, s: Scenario, tz: str, *, look_for_changes: bool
 
 def _by(o: Outcome) -> list[str]:
     words = {Rule.BURST.value: "burst of failed logins", Rule.TWO_CITY.value: "two far-apart "
-             "cities", Rule.NIGHT.value: "night login", "new-country-1": "new country"}  # fmt: skip
-    return sorted({words.get(r.rule, r.rule) for r in [*o.rules, *o.notices]})
+             "cities", Rule.NIGHT.value: "night login", "new-country-1": "new country",
+             "suspected-link": "suspected shared source"}  # fmt: skip
+    return sorted({words.get(r.rule, r.rule) for r in [*o.rules, *o.notices, *o.links]})
 
 
 __all__ = ["Change", "Outcome", "run_challenge", "scenario_csv"]

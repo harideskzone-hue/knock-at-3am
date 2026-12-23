@@ -253,11 +253,13 @@ function ColumnView({ title, c, id }: { title: string; c: Column; id: string }) 
               data-testid="raised"
             >
               {x.level ? <LevelTag level={x.level as "High" | "Medium" | "Low"} /> : null}{" "}
-              <strong>{x.user_name}</strong>{" "}
+              <strong>{x.kind === "link" ? "Suspected" : x.user_name}</strong>{" "}
               <span className="muted">
                 {x.kind === "notice"
                   ? "new country (fixed rule new-country-1, a notice)"
-                  : RULE_WORDS[x.rule]}
+                  : x.kind === "link"
+                    ? "Suspected shared source (not proof)"
+                    : RULE_WORDS[x.rule]}
               </span>
               <span className="reason">{x.text}</span>
               {x.reasons.length > 0 && (
@@ -298,9 +300,11 @@ function Outcome({
         <ColumnView title="Three rules alone" c={r.rules} id="col-rules" />
         <ColumnView title="Vizhi" c={r.vizhi} id="col-vizhi" />
       </div>
-      <p className="muted">
-        Vizhi is the three required rules plus the fixed new-country check. Ran in{" "}
-        {num(Math.round(r.took_ms))} ms on a temporary copy; your records did not change.
+      <p className="muted" data-testid="vizhi-includes">
+        Vizhi is the three required rules, the fixed new-country check and suspected shared sources
+        (3 or more accounts with failed logins from one city new to each, within 6 hours; suspected,
+        never proof). Ran in {num(Math.round(r.took_ms))} ms on a temporary copy; your records did
+        not change.
       </p>
       {r.rejected.length > 0 && (
         <p className="bad" data-testid="rejected">
@@ -318,7 +322,7 @@ function Outcome({
           ) : (
             <>
               <p className="muted">
-                Found by running the rules again with one setting changed ({" "}
+                Found by running the rules again with one setting changed (
                 {plural(r.change_runs, "run")}). One line per setting, smallest change first.
               </p>
               <ul>
