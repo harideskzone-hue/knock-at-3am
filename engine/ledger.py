@@ -98,6 +98,8 @@ def points(e: Evidence, w: Weights) -> Points:
     place = round(100 * w.place * _limit(e.place_bits) * hf)
     time = round(100 * w.time * _limit(e.time_bits) * hf)
     fast = "faster than 1,000 km/h from the login before" if e.too_fast else "speed usual"
+    if e.too_fast and w.speed == 0:
+        fast += " (weight 0: the fitted weights give speed no points)"
     rows = [
         Row("place", f"place {e.place_bits:+.2f} bits", place),
         Row("time", f"hour {e.time_bits:+.2f} bits", time),

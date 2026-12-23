@@ -13,7 +13,14 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from engine.cases import LINK_MIN_ACCOUNTS, AlertSpan, Link, group_cases, suspected_links
+from engine.cases import (
+    CASE_GAP_MS,
+    LINK_MIN_ACCOUNTS,
+    AlertSpan,
+    Link,
+    group_cases,
+    suspected_links,
+)
 from engine.rules import RuleRecord
 from server.alerts_view import Entry, SnapshotCache, ordered_snapshot
 from server.api_alerts import RECORD_SQL, RecordOut, _local, _record
@@ -38,6 +45,8 @@ class CaseAlert(BaseModel):
 
 class LinkOut(BaseModel):
     id: int
+    first_ts: int
+    last_ts: int
     city: str
     users: list[str]
     failed_logins: int
@@ -134,7 +143,7 @@ def build_cases_router(db_path: Path, tz: str, cache: SnapshotCache) -> APIRoute
             out.append(
                 LinkOut(
                     id=i, city=city, users=list(k.users), failed_logins=len(k.record_ids),
-                    first_local=first, last_local=last,
+                    first_local=first, last_local=last, first_ts=k.first_ts, last_ts=k.last_ts,
                     reason=(
                         f"Suspected shared source: {len(k.users)} accounts "
                         f"({', '.join(k.users)}) had failed logins from {city}, a city new to "
@@ -185,7 +194,12 @@ def build_cases_router(db_path: Path, tz: str, cache: SnapshotCache) -> APIRoute
                                   last_local=_local(e.view.last_ts, tz))
                         for e in sorted(es, key=lambda e: (e.view.first_ts, e.view.id))
                     ],
-                    link_ids=[k.id for k in links if c.user_key in k.users],
+                    link_ids=[
+                        k.id for k in links
+                        if c.user_key in k.users
+                        and k.first_ts - CASE_GAP_MS <= c.last_ts
+                        and c.first_ts <= k.last_ts + CASE_GAP_MS
+                    ],
                     decision=(lambda r: r.decision if r else None)(
                         current.get(case_key(c.alert_ids))
                     ),

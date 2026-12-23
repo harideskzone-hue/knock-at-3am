@@ -1015,10 +1015,14 @@ export interface components {
             failed_logins: number;
             /** First Local */
             first_local: string;
+            /** First Ts */
+            first_ts: number;
             /** Id */
             id: number;
             /** Last Local */
             last_local: string;
+            /** Last Ts */
+            last_ts: number;
             /** Reason */
             reason: string;
             /** Users */

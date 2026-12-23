@@ -218,8 +218,8 @@ function Results({
             ? "learned order (ledger-1), most points first"
             : list.sort === "worst"
               ? "worst first"
-              : "newest first"}{" "}
-          · {list.order_note}
+              : "newest first"}
+          {list.sort !== "learned" && ` · ${list.order_note}`}
         </span>
       </p>
       {list.learning_off && (

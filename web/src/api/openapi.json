@@ -1920,6 +1920,10 @@
             "title": "First Local",
             "type": "string"
           },
+          "first_ts": {
+            "title": "First Ts",
+            "type": "integer"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -1927,6 +1931,10 @@
           "last_local": {
             "title": "Last Local",
             "type": "string"
+          },
+          "last_ts": {
+            "title": "Last Ts",
+            "type": "integer"
           },
           "reason": {
             "title": "Reason",
@@ -1942,6 +1950,8 @@
         },
         "required": [
           "id",
+          "first_ts",
+          "last_ts",
           "city",
           "users",
           "failed_logins",

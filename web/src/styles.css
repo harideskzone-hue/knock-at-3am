@@ -932,6 +932,9 @@ button.as-link {
   padding: 0.15rem 0.25rem;
   text-align: center;
 }
+.bmap thead th {
+  white-space: nowrap;
+}
 .bmap th[scope="row"] {
   text-align: left;
   white-space: nowrap;
@@ -960,4 +963,7 @@ button.as-link {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+.nowrap {
+  white-space: nowrap;
 }

@@ -195,8 +195,10 @@ export function Cases({ refresh }: { refresh: number }) {
                       {c.link_ids.length > 0 && <span className="tag"> suspected link</span>}
                     </td>
                     <td data-label="Alerts">{c.alert_count}</td>
-                    <td data-label="From - to">
-                      {c.first_local} - {c.last_local}
+                    <td data-label="From - to" className="nowrap">
+                      {c.first_local}
+                      <br />
+                      to {c.last_local}
                     </td>
                     <td data-label="Worst alert">{c.headline}</td>
                   </tr>

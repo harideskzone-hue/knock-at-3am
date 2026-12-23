@@ -110,3 +110,18 @@ def client(db_path: Path) -> Iterator[TestClient]:
     seeded_db(db_path)
     with TestClient(create_app(db_path), base_url=BASE) as c:
         yield c
+
+
+def test_a_link_marks_only_cases_near_it_in_time(sample: TestClient) -> None:
+    body = all_cases(sample)
+    (link,) = body["links"]
+    marked = [c for c in body["items"] if c["link_ids"]]
+    assert marked
+    for c in body["items"]:
+        near = c["user_key"] in link["users"] and any(
+            sample.get(f"/api/alerts/{a['id']}").json()["first_ts"] - 6 * H <= link["last_ts"]
+            and link["first_ts"] <= sample.get(f"/api/alerts/{a['id']}").json()["last_ts"] + 6 * H
+            for a in c["alerts"]
+        )
+        assert bool(c["link_ids"]) == near, c["id"]
+    assert len(marked) < sum(1 for c in body["items"] if c["user_key"] in link["users"])
