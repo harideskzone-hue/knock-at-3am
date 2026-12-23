@@ -68,9 +68,9 @@ MUTATIONS = [
     Mutation(
         "last page dropped by the API",
         "server/api_alerts.py",
-        "items=[_item(e, tz) for e in chosen[offset : offset + limit]],",
-        "items=[_item(e, tz) for e in chosen[offset : offset + limit]]"
-        " if offset + limit < len(chosen) or offset == 0 else [],",
+        "page = chosen[offset : offset + limit]",
+        "page = chosen[offset : offset + limit]"
+        " if offset + limit < len(chosen) or offset == 0 else []",
         (*API, *BROWSER),
         ("tests/contract/test_api_200_companies.py",),
     ),
