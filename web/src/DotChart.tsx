@@ -1,33 +1,30 @@
 import { type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
-import type { AlertMark, Dot } from "./api";
+import type { AlertMark, Dot, Level } from "./api";
 import { RULE_WORDS } from "./common";
 import { alertHref } from "./route";
 import { num } from "./time";
 
-const LEFT = 52;
+const LEFT = 48;
 const RIGHT = 8;
 const TOP = 10;
-const BOTTOM = 34;
+const BOTTOM = 26;
 
 /* The chart is drawn at the width it is shown at, so its text stays readable on a phone. */
 type Geom = { W: number; H: number; PLOT_W: number; PLOT_H: number };
 function geom(width: number): Geom {
   const W = Math.max(300, Math.min(1400, Math.round(width)));
-  const H = W < 600 ? 280 : 290;
+  const H = W < 600 ? 280 : 344;
   return { W, H, PLOT_W: W - LEFT - RIGHT, PLOT_H: H - TOP - BOTTOM };
 }
 export const CANVAS_OVER = 1500; // more dots than this are drawn on a canvas
 export const HIT_R = 8; // a click or pointer this close to an alert dot is on it (chart units)
 const SPREAD = 0.8; // dots use this share of their day's width
 
-const ACCENT = "#b3261e"; // the one strong colour: High only
-const INK = "#1f1f1f";
-const LIGHT = "#949494"; // logins in no alert: light, still 3:1 against white
+const COLOURS = { High: "#cb2334", Medium: "#4a41c6", Low: "#2f3b52" }; // the alert's level
+const LIGHT = "#8f99ae"; // logins in no alert: quiet
 
 function colour(d: Dot): string {
-  if (d.level === "High") return ACCENT;
-  if (d.alert_id !== null) return INK;
-  return LIGHT;
+  return d.alert_id === null || d.level === null ? LIGHT : COLOURS[d.level as Level];
 }
 
 /** A fixed number in [-0.5, 0.5) from the record id: where its dot sits inside its day.
@@ -54,8 +51,11 @@ function path(p: { d: Dot; x: number; y: number; r: number }): string {
   }
 }
 
-const filled = (d: Dot) => d.kind === "alert_success" || d.kind === "alert_failure";
+const filled = (d: Dot) => d.kind !== "failure"; // a failed login is a cross
 const round1 = (v: number) => Math.round(v * 10) / 10;
+
+const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+const dayMonth = (d: string) => `${Number(d.slice(8))} ${MONTHS[Number(d.slice(5, 7)) - 1] ?? ""}`;
 
 function Axes({ dayList, g }: { dayList: string[]; g: Geom }) {
   const { W, H, PLOT_W } = g;
@@ -65,13 +65,10 @@ function Axes({ dayList, g }: { dayList: string[]; g: Geom }) {
   return (
     <g>
       <rect x={LEFT} y={y(240)} width={PLOT_W} height={y(60) - y(240)} className="night-band" />
-      <text x={LEFT - 6} y={y(150) - 2} textAnchor="end" className="night-label">
-        <tspan x={LEFT - 6}>1 to 4 </tspan>
-        <tspan x={LEFT - 6} dy="11">
-          a.m.
-        </tspan>
+      <text x={W - RIGHT - 8} y={y(240) - 5} textAnchor="end" className="night-label">
+        1 to 4 a.m.
       </text>
-      {[0, 6, 12, 18, 24].map((h) => (
+      {[0, 4, 8, 12, 16, 20, 24].map((h) => (
         <g key={h}>
           <line x1={LEFT} x2={W - RIGHT} y1={y(h * 60)} y2={y(h * 60)} className="grid" />
           <text x={LEFT - 6} y={y(h * 60) + 4} textAnchor="end" className="tick">
@@ -88,13 +85,10 @@ function Axes({ dayList, g }: { dayList: string[]; g: Geom }) {
             textAnchor="middle"
             className="tick"
           >
-            {d.slice(5)}
+            {dayMonth(d)}
           </text>
         ) : null,
       )}
-      <text x={LEFT + PLOT_W / 2} y={H - 4} textAnchor="middle" className="tick">
-        Day (company time)
-      </text>
     </g>
   );
 }
@@ -137,7 +131,7 @@ export function DotChart({
         d,
         x: LEFT + ((index.get(d.day) ?? 0) + 0.5 + SPREAD * spread(d.id)) * col,
         y: yOf(g, d.minute),
-        r: inAlert ? Math.min(6, 3.4 + grow) : Math.min(5, 1.6 + grow),
+        r: inAlert ? Math.min(6, 3.4 + grow) : Math.min(5, 1.45 + grow),
         pos: inAlert ? (byId.get(d.alert_id ?? 0)?.position ?? 1e9) : Number.POSITIVE_INFINITY,
       };
     });
@@ -248,14 +242,9 @@ export function DotChart({
         )}
       </div>
       <figcaption id="chart-caption">
-        Each login is a dot: day across, time of day up. Inside its day a dot is moved sideways
-        only, so dots do not hide each other; its height is its exact time. {num(dots.length)} dot
-        {dots.length === 1 ? "" : "s"}
-        {onCanvas ? `, drawn on a canvas because there are more than ${num(CANVAS_OVER)}` : ""}.
-        Point at a filled dot to see its alert and click to open it (where alert dots overlap, the
-        worst placed opens), or use the table below.
+        Each dot is one login: day across, company time up. Click a coloured dot to open its alert.
       </figcaption>
-      <Legend />
+      <ChartNotes n={dots.length} onCanvas={onCanvas} />
     </figure>
   );
 }
@@ -293,6 +282,7 @@ function CanvasDots({
     c.height = Math.round(H * scale);
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     ctx.clearRect(0, 0, W, H);
+    const ringed = placed.filter((p) => p.pos === 1).at(-1); // the alert to read first
     for (const p of placed) {
       const shape = new Path2D(path(p));
       if (filled(p.d)) {
@@ -302,6 +292,13 @@ function CanvasDots({
         ctx.strokeStyle = colour(p.d);
         ctx.lineWidth = 1;
         ctx.stroke(shape);
+      }
+      if (p === ringed) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r + 5, 0, 2 * Math.PI);
+        ctx.strokeStyle = COLOURS.High;
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
       }
     }
   }, [placed, W, H]);
@@ -324,38 +321,63 @@ function CanvasDots({
   );
 }
 
-function Legend() {
-  const item = (kind: Dot["kind"], label: string, level: Dot["level"] = null) => {
-    const d = { kind, level, alert_id: kind.startsWith("alert") ? 1 : null } as Dot;
-    const p = { d, x: 8, y: 8, r: 3.2 };
-    return (
-      <li>
-        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-          <path
-            d={path(p)}
-            fill={filled(d) ? colour(d) : "none"}
-            stroke={colour(d)}
-            strokeWidth={filled(d) ? 0.6 : 1.4}
-          />
-        </svg>{" "}
-        {label}
-      </li>
-    );
-  };
+function Swatch({ d, r = 3.6 }: { d: Dot; r?: number }) {
   return (
-    <ul className="legend" aria-label="Legend">
-      {item("success", "Successful login")}
-      {item("failure", "Failed login")}
-      {item("alert_success", "Successful login in an alert")}
-      {item("alert_failure", "Failed login in an alert")}
-      {item("alert_failure", "In a High alert", "High")}
+    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+      <path
+        d={path({ d, x: 8, y: 8, r })}
+        fill={filled(d) ? colour(d) : "none"}
+        stroke={colour(d)}
+        strokeWidth={filled(d) ? 0.6 : 1.4}
+      />
+    </svg>
+  );
+}
+const sample = (kind: Dot["kind"], level: Dot["level"] = null) =>
+  ({ kind, level, alert_id: level ? 1 : null }) as Dot;
+
+export function Legend() {
+  return (
+    <ul className="legend" aria-label="Legend: the alert a login is in">
+      {(["High", "Medium", "Low"] as const).map((lv) => (
+        <li key={lv}>
+          <Swatch d={sample("alert_success", lv)} /> {lv}
+        </li>
+      ))}
       <li>
-        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-          <rect x="1" y="4" width="14" height="8" className="night-band" />
-        </svg>{" "}
-        Shaded band: 1 to 4 a.m. company time, when the night rule applies
+        <Swatch d={sample("success")} r={2.4} /> No alert
       </li>
     </ul>
+  );
+}
+
+/** Shapes and drawing notes, one click away so the chart itself stays calm. */
+export function ChartNotes({ n, onCanvas }: { n: number; onCanvas: boolean }) {
+  return (
+    <details className="chart-notes">
+      <summary>How to read this chart</summary>
+      <ul className="legend">
+        <li>
+          <Swatch d={sample("alert_success", "Low")} /> Successful login in an alert
+        </li>
+        <li>
+          <Swatch d={sample("alert_failure", "Low")} /> Failed login in an alert
+        </li>
+        <li>
+          <Swatch d={sample("success")} r={2.4} /> Successful login
+        </li>
+        <li>
+          <Swatch d={sample("failure")} r={2.4} /> Failed login
+        </li>
+      </ul>
+      <p className="note">
+        The shaded band is 1 to 4 a.m. company time, when the night rule applies. The ring marks the
+        alert to read first. Inside its day a dot is moved sideways only; its height is its exact
+        time. {num(n)} dot{n === 1 ? "" : "s"}
+        {onCanvas ? `, drawn on a canvas because there are more than ${num(CANVAS_OVER)}` : ""}.
+        Where alert dots overlap, the worst placed opens.
+      </p>
+    </details>
   );
 }
 

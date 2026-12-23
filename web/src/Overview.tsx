@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { call, type Level, type Overview as OverviewData, type Result } from "./api";
 import { BeyondLine, BeyondPanel } from "./Beyond";
 import { LevelTag, Loading, NewMark, Problem, RULE_WORDS } from "./common";
-import { DotChart, DotTable } from "./DotChart";
-import { noteNewest } from "./live";
+import { DotChart, DotTable, Legend } from "./DotChart";
+import { Icon, Ticker } from "./fx";
+import { isNew, noteNewest } from "./live";
 import { alertHref } from "./route";
 import { dayRange, num, plural } from "./time";
 
@@ -54,8 +55,8 @@ export function Overview({ refresh }: { refresh: number }) {
   return (
     <div className="overview">
       <div className="headline">
-        <h1 className="sentence" data-testid="sentence">
-          {o.sentence}
+        <h1 className="sentence" data-testid="sentence" key={o.sentence}>
+          <Sentence text={o.sentence} />
         </h1>
         <BeyondLine b={o.beyond} />
         {empty ? (
@@ -65,24 +66,27 @@ export function Overview({ refresh }: { refresh: number }) {
         ) : null}
       </div>
       <aside className="worst" aria-labelledby="worst-heading" data-testid="worst">
-        <h2 id="worst-heading">Read these first</h2>
+        <div className="panel-head">
+          <h2 id="worst-heading">Read these first</h2>
+          <span className="muted">{o.order_note}</span>
+        </div>
         {o.worst.length === 0 ? (
           <p>No alerts.</p>
         ) : (
           <ol>
             {o.worst.map((w) => (
-              <li key={w.id}>
+              <li key={w.id} className={isNew(w.id) ? "fresh" : undefined}>
                 <a href={alertHref(w.id)} data-testid="worst-link">
                   <span className="who">
-                    <LevelTag level={w.level} /> <strong>{w.user_name}</strong>{" "}
+                    <strong>{w.user_name}</strong> <LevelTag level={w.level} />{" "}
                     <NewMark id={w.id} />
+                    <span className="when">{w.last_local}</span>
                   </span>
                   <span className="reason" data-testid="fact">
-                    {w.fact}
+                    {w.level === "High" ? short(w.fact) : w.fact}
                   </span>
-                  <span className="muted">
-                    {RULE_WORDS[w.rule]} · {w.last_local}
-                  </span>
+                  <span className="sr-only">{RULE_WORDS[w.rule]}</span>
+                  <Icon name="open" />
                 </a>
               </li>
             ))}
@@ -90,22 +94,23 @@ export function Overview({ refresh }: { refresh: number }) {
         )}
         <p className="worst-foot">
           <a href="#/alerts">All {plural(o.alerts.total, "alert")}</a>
-          <span className="muted">{o.order_note}</span>
+          {Object.entries(o.alerts.by_rule).map(([rule, n]) => (
+            <a key={rule} href={`#/alerts?rule=${rule}`} title={RULE_WORDS[rule]}>
+              {num(n)} {RULE_SHORT[rule] ?? rule}
+            </a>
+          ))}
         </p>
       </aside>
       <section className="numbers" aria-label="Numbers">
         <ul className="level-counts" data-testid="level-counts">
           {(["High", "Medium", "Low"] as Level[]).map((lv) => (
-            <li key={lv}>
+            <li key={lv} className={`card-${lv.toLowerCase()}`}>
               <a href={`#/alerts?level=${lv}`} data-testid={`count-${lv}`}>
-                <LevelTag level={lv} /> <span className="n">{num(o.alerts.by_level[lv] ?? 0)}</span>
-              </a>
-            </li>
-          ))}
-          {Object.entries(o.alerts.by_rule).map(([rule, n]) => (
-            <li key={rule} className="rule-count">
-              <a href={`#/alerts?rule=${rule}`} title={RULE_WORDS[rule]}>
-                {num(n)} {RULE_SHORT[rule] ?? rule}
+                <span className="badge">
+                  <Icon name={lv} />
+                </span>
+                <span className="name">{lv}</span>
+                <Ticker className="n" value={o.alerts.by_level[lv] ?? 0} />
               </a>
             </li>
           ))}
@@ -135,9 +140,25 @@ export function Overview({ refresh }: { refresh: number }) {
         <section className="chart-panel" aria-labelledby="chart-heading">
           <div className="chart-head">
             <h2 id="chart-heading">
-              Every login, {dayRange(d.days[0] ?? "", d.days[shown - 1] ?? "")} ({shown} days,
-              company time)
+              Every login{" "}
+              <span className="sub">{dayRange(d.days[0] ?? "", d.days[shown - 1] ?? "")}</span>
             </h2>
+            <Legend />
+          </div>
+          {d.combined && (
+            <p className="note" data-testid="combined-note">
+              {d.combined_note}
+            </p>
+          )}
+          <DotChart
+            dots={d.items}
+            days={d.days}
+            marks={d.alerts}
+            onOpen={(id) => {
+              window.location.hash = alertHref(id);
+            }}
+          />
+          <div className="chart-foot">
             <div className="controls">
               <button
                 type="button"
@@ -157,30 +178,34 @@ export function Overview({ refresh }: { refresh: number }) {
                 Latest
               </button>
             </div>
+            {outside.length > 0 && (
+              <p className="note" data-testid="outside">
+                {outside.join(" and ")} {d.before + d.after === 1 ? "is" : "are"} outside these{" "}
+                {shown} days.
+              </p>
+            )}
           </div>
-          {outside.length > 0 && (
-            <p className="note" data-testid="outside">
-              {outside.join(" and ")} {d.before + d.after === 1 ? "is" : "are"} outside these{" "}
-              {shown} days.
-            </p>
-          )}
-          {d.combined && (
-            <p className="note" data-testid="combined-note">
-              {d.combined_note}
-            </p>
-          )}
-          <DotChart
-            dots={d.items}
-            days={d.days}
-            marks={d.alerts}
-            onOpen={(id) => {
-              window.location.hash = alertHref(id);
-            }}
-          />
           <DotTable dots={d.items} tz={o.company_time_zone} />
         </section>
       )}
       {!empty && <BeyondPanel b={o.beyond} />}
     </div>
   );
+}
+
+/** The headline in two tones: the count, then who to start with. The words do not change. */
+function Sentence({ text }: { text: string }) {
+  const i = text.indexOf(". Start with ");
+  if (i < 0) return text;
+  return (
+    <>
+      {text.slice(0, i + 1)} <span className="start">{text.slice(i + 2)}</span>
+    </>
+  );
+}
+
+/** For the short list only: leave out "(1 succeeded)" counts. A High city pair always has a
+ *  success in both cities; the full reason is on the alert's own page. */
+function short(fact: string): string {
+  return fact.replace(/ \(\d+ (?:succeeded|failed)(?:, \d+ failed)?\)/g, "");
 }

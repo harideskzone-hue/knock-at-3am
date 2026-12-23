@@ -137,7 +137,7 @@ function Links({ links }: { links: LinkOut[] }) {
   return (
     <section aria-labelledby="links-heading" data-testid="links">
       <h2 id="links-heading">Suspected shared sources</h2>
-      <ul>
+      <ul className="links">
         {links.map((k) => (
           <li key={k.id} data-testid="link">
             <strong>Suspected</strong> · {k.city} · {plural(k.users.length, "account")}

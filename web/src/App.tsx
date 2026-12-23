@@ -5,6 +5,7 @@ import { AlertDetail } from "./AlertDetail";
 import { type AlertList, call } from "./api";
 import { CaseDetail, Cases } from "./Cases";
 import { Challenge } from "./Challenge";
+import { Eye } from "./fx";
 import { HealthStatus } from "./HealthStatus";
 import { ImportPanel } from "./ImportPanel";
 import { noteNewest, useLive } from "./live";
@@ -43,7 +44,7 @@ export function App() {
       </a>
       <header className="top">
         <p className="brand">
-          <span className="name">Vizhi</span> <span lang="ta">விழி</span>
+          <Eye /> <span className="name">Vizhi</span> <span lang="ta">விழி</span>
         </p>
         <nav aria-label="Screens">
           <ul>

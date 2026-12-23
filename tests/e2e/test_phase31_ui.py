@@ -62,7 +62,9 @@ def test_the_ranking_fact_shows_on_the_overview_the_centre_and_the_detail(
     links = page.get_by_test_id("worst-link")
     expect(links).to_have_count(5)
     for i, fact in enumerate(FIRST_FIVE_FACTS):
-        expect(links.nth(i).get_by_test_id("fact")).to_have_text(fact)
+        # new look: the short list leaves out "(N succeeded)" counts, for High alerts only
+        short = re.sub(r" \(\d+ (?:succeeded|failed)(?:, \d+ failed)?\)", "", fact)
+        expect(links.nth(i).get_by_test_id("fact")).to_have_text(short)
     page.goto(sample.url + "/#/alerts")
     reasons = page.get_by_test_id("alert-reason")
     for i, fact in enumerate(FIRST_FIVE_FACTS):
@@ -78,7 +80,7 @@ def test_dates_tile_and_chart_title_use_company_days(sample: LiveServer, page: P
     page.goto(sample.url + "/#/")
     expect(page.get_by_test_id("dates")).to_have_text("23 Nov to 23 Dec 2026")
     expect(page.locator("#chart-heading")).to_have_text(
-        "Every login, 24 Nov to 23 Dec 2026 (30 days, company time)"
+        "Every login 24 Nov to 23 Dec 2026"  # new look: shortened caption
     )
     expect(page.get_by_test_id("outside")).to_have_text(
         f"{before:,} earlier logins are outside these 30 days."
@@ -90,7 +92,7 @@ def test_a_record_whose_utc_day_is_not_its_company_day(server: LiveServer, page:
     page.goto(server.url + "/#/")
     expect(page.get_by_test_id("dates")).to_have_text("3 Jan 2026")
     expect(page.locator("#chart-heading")).to_have_text(
-        "Every login, 5 Dec 2025 to 3 Jan 2026 (30 days, company time)"
+        "Every login 5 Dec 2025 to 3 Jan 2026"  # new look: shortened caption
     )
     page.goto(server.url + "/#/alerts")
     expect(page.get_by_test_id("alert-row")).to_contain_text("2026-01-03 01:30:00")
@@ -166,7 +168,9 @@ def test_the_night_band_is_labelled_in_words(server: LiveServer, page: Page) -> 
     page.goto(server.url + "/#/")
     chart = page.get_by_test_id("chart")
     expect(chart.locator("text.night-label")).to_have_text("1 to 4 a.m.")
-    expect(chart).to_contain_text("Shaded band: 1 to 4 a.m. company time, when the night rule")
+    expect(chart).to_contain_text(
+        "The shaded band is 1 to 4 a.m. company time, when the night rule applies"
+    )
 
 
 HitList = list[tuple[int, float, float]]

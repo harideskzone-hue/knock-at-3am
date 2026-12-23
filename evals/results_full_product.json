@@ -1,0 +1,44 @@
+{
+  "seeds": {
+    "A": 20269100,
+    "B": 20269200
+  },
+  "companies": 200,
+  "score": "strict",
+  "A": {
+    "required alerts only, order-1": {
+      "attacks_found": 0.59,
+      "precision": 0.35
+    },
+    "Isolation Forest": {
+      "attacks_found": 0.538,
+      "precision": 0.332
+    },
+    "Vizhi with its extra checks": {
+      "attacks_found": 0.74,
+      "precision": 0.38
+    },
+    "Vizhi minus Isolation Forest, 95%": [
+      0.172,
+      0.235
+    ]
+  },
+  "B": {
+    "required alerts only, order-1": {
+      "attacks_found": 0.126,
+      "precision": 0.025
+    },
+    "Isolation Forest": {
+      "attacks_found": 0.533,
+      "precision": 0.276
+    },
+    "Vizhi with its extra checks": {
+      "attacks_found": 0.631,
+      "precision": 0.125
+    },
+    "Vizhi minus Isolation Forest, 95%": [
+      0.066,
+      0.129
+    ]
+  }
+}

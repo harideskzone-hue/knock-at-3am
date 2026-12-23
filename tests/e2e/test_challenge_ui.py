@@ -31,6 +31,11 @@ def sample(tmp_path_factory: pytest.TempPathFactory) -> Iterator[LiveServer]:
         live.stop()
 
 
+def open_own(page: Page) -> None:
+    """New look: the settings sit behind "Change this attack or build your own"."""
+    page.get_by_text("Change this attack or build your own").click()
+
+
 def open_challenge(page: Page, url: str) -> None:
     page.goto(url + "/#/challenge")
     expect(page.get_by_role("heading", name="Judge challenge", level=1)).to_be_visible()
@@ -111,6 +116,7 @@ def test_hostile_names_are_text(sample: LiveServer, page: Page) -> None:
     open_challenge(page, sample.url)
     page.get_by_test_id("template-takeover").click()
     name = '<img src=x onerror="window.__hit=1">'
+    open_own(page)
     page.get_by_label("Person").fill(name)
     page.get_by_role("radio", name="Caught", exact=True).check()
     page.get_by_role("button", name="Run it").click()
@@ -122,6 +128,7 @@ def test_hostile_names_are_text(sample: LiveServer, page: Page) -> None:
 
 def test_a_bad_setting_is_explained(sample: LiveServer, page: Page) -> None:
     open_challenge(page, sample.url)
+    open_own(page)
     page.get_by_label("Day and time of the home login (YYYY-MM-DD HH:MM)").fill("2026-02-31 10:00")
     page.get_by_role("radio", name="Caught", exact=True).check()
     page.get_by_role("button", name="Run it").click()
@@ -147,6 +154,7 @@ def test_the_change_search_says_its_runs_plainly(sample: LiveServer, page: Page)
     page.set_viewport_size(SIZES[0])  # type: ignore[arg-type]
     open_challenge(page, sample.url)
     page.get_by_test_id("template-many-accounts").click()
+    open_own(page)
     page.get_by_label("Accounts").fill("2")
     page.get_by_role("radio", name="Quiet", exact=True).check()
     page.get_by_role("button", name="Run it").click()

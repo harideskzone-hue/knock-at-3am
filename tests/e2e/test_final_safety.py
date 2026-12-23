@@ -26,7 +26,7 @@ def test_a_login_dated_2062_keeps_the_chart_and_says_so(server: LiveServer, page
     n = o["clock_problems"]
     page.goto(server.url + "/#/")
     expect(page.locator("#chart-heading")).to_have_text(
-        "Every login, 24 Nov to 23 Dec 2026 (30 days, company time)"
+        "Every login 24 Nov to 23 Dec 2026"  # new look: shortened caption
     )
     expect(page.get_by_test_id("chart")).to_have_attribute("data-mode", "canvas")
     expect(page.get_by_test_id("dates")).to_have_text("23 Nov to 23 Dec 2026")

@@ -59,8 +59,11 @@ def test_the_night_band_is_shaded_and_labelled_and_shapes_differ(
     fills = page.locator("svg.dots path").evaluate_all(
         "els => els.map(e => [e.getAttribute('fill'), e.dataset.alert ?? null])"
     )
-    assert {f for f, a in fills if a is None} == {"none"}
-    assert all(f != "none" for f, a in fills if a is not None) and any(a for _, a in fills)
+    # new look: logins in no alert are hollow or light grey; alert records are coloured
+    quiet = {f for f, a in fills if a is None}
+    assert quiet and quiet <= {"none", "#8f99ae"}
+    assert all(f not in quiet | {"none"} for f, a in fills if a is not None)
+    assert any(a for _, a in fills)
 
 
 def test_filters_say_what_they_hide_and_clear_in_one_click(server: LiveServer, page: Page) -> None:

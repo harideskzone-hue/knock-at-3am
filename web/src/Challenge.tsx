@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { call, type Result, type S } from "./api";
 import { LevelTag, Problem, RULE_WORDS } from "./common";
+import { Eye, Icon } from "./fx";
 import { num, plural } from "./time";
 
 type ScenarioIn = S["ScenarioIn"];
@@ -35,6 +36,8 @@ export function Challenge() {
   const [s, setS] = useState<ScenarioIn>(BLANK);
   const [honest, setHonest] = useState(false);
   const [guess, setGuess] = useState<"caught" | "quiet" | null>(null);
+  const own = useRef<HTMLDetailsElement>(null);
+  const [picked, setPicked] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [out, setOut] = useState<Result<ChallengeResult> | null>(null);
   const [said, setSaid] = useState<"caught" | "quiet" | null>(null);
@@ -65,22 +68,27 @@ export function Challenge() {
     <div className="challenge">
       <h1>Judge challenge</h1>
       <p className="note">
-        Build a made-up attack, say whether you think it will be caught, then run it. It goes
-        through the real import and the real rules on a temporary copy of the database; your records
-        never change. Nothing here is typed in by hand: every answer is read back from that copy.
+        Pick an attack, guess, then run it through the real rules on a temporary copy. Your records
+        never change.
       </p>
 
-      <section className="panel" aria-labelledby="templates-heading">
-        <h2 id="templates-heading">1. Start from a template, or build your own below</h2>
+      <section aria-labelledby="templates-heading">
+        <h2 id="templates-heading" className="sr-only">
+          Choose an attack
+        </h2>
         <ul className="templates" data-testid="templates">
           {templates.map((t) => (
-            <li key={t.key}>
+            <li key={t.key} className={picked === t.key ? "picked" : undefined}>
+              <Icon name={t.key} />
+              <span className="tick" aria-hidden="true" />
               <button
                 type="button"
                 data-testid={`template-${t.key}`}
+                aria-pressed={picked === t.key}
                 onClick={() => {
                   setS(t.scenario);
                   setHonest(t.honest);
+                  setPicked(t.key);
                   setOut(null);
                 }}
               >
@@ -95,103 +103,16 @@ export function Challenge() {
       <form
         className="panel challenge-form"
         aria-labelledby="build-heading"
+        onInvalidCapture={() => {
+          if (own.current) own.current.open = true;
+        }}
         onSubmit={(e) => {
           e.preventDefault();
           void run();
         }}
       >
-        <h2 id="build-heading">2. The scenario</h2>
-        <div className="fields">
-          <label>
-            Person
-            <input value={s.person} onChange={(e) => set({ person: e.target.value })} required />
-          </label>
-          <label>
-            Home city
-            <input
-              value={s.home_city}
-              onChange={(e) => set({ home_city: e.target.value })}
-              required
-            />
-          </label>
-          <label>
-            Other city
-            <input
-              value={s.other_city}
-              onChange={(e) => set({ other_city: e.target.value })}
-              required
-            />
-          </label>
-          <label>
-            Day and time of the home login (YYYY-MM-DD HH:MM)
-            <input
-              value={s.start}
-              onChange={(e) => set({ start: e.target.value })}
-              required
-              pattern="\d{4}-\d{2}-\d{2} \d{2}:\d{2}"
-            />
-          </label>
-          <label>
-            Gap to the other city (minutes)
-            <input
-              type="number"
-              min={0}
-              max={1440}
-              value={s.gap_minutes}
-              onChange={(e) => set({ gap_minutes: int(e.target.value) })}
-            />
-          </label>
-          <label>
-            Failed tries from the other city
-            <input
-              type="number"
-              min={0}
-              max={20}
-              value={s.failed_tries}
-              onChange={(e) => set({ failed_tries: int(e.target.value) })}
-            />
-          </label>
-          <label>
-            Accounts
-            <input
-              type="number"
-              min={1}
-              max={5}
-              value={s.accounts ?? 1}
-              onChange={(e) => set({ accounts: int(e.target.value) })}
-            />
-          </label>
-          <label>
-            Earlier days of usual logins
-            <input
-              type="number"
-              min={0}
-              max={30}
-              value={s.history_days ?? 14}
-              onChange={(e) => set({ history_days: int(e.target.value) })}
-            />
-          </label>
-          <label className="inline">
-            <input
-              type="checkbox"
-              checked={s.ends_with_success ?? true}
-              onChange={(e) => set({ ends_with_success: e.target.checked })}
-            />{" "}
-            Ends with a successful login from the other city
-          </label>
-        </div>
-        <p className="muted" data-testid="scenario-words">
-          Each account: {plural(s.history_days ?? 14, "earlier day")} with a successful{" "}
-          {s.home_city} login at 10:00; on the day, a successful {s.home_city} login at{" "}
-          {s.start.slice(11) || "?"}; {plural(s.gap_minutes, "minute")} later{" "}
-          {s.failed_tries > 0
-            ? `${plural(s.failed_tries, "failed login")} from ${s.other_city}, one minute apart`
-            : `nothing failed`}
-          {(s.ends_with_success ?? true) ? `, then a successful login from ${s.other_city}.` : "."}
-        </p>
-
         <fieldset className="guess">
-          <legend>3. Your guess, before you run it</legend>
+          <legend id="build-heading">Your guess</legend>
           <label className="inline">
             <input
               type="radio"
@@ -212,12 +133,104 @@ export function Challenge() {
           </label>
         </fieldset>
         <button type="submit" disabled={busy || guess === null} aria-describedby="run-help">
-          Run it
+          Run it <Icon name="go" />
         </button>
         <span className="muted" id="run-help">
           {" "}
           {guess === null ? "Choose Caught or Quiet first." : "Runs in about a second."}
         </span>
+        <p className="muted" data-testid="scenario-words">
+          Each account: {plural(s.history_days ?? 14, "earlier day")} with a successful{" "}
+          {s.home_city} login at 10:00; on the day, a successful {s.home_city} login at{" "}
+          {s.start.slice(11) || "?"}; {plural(s.gap_minutes, "minute")} later{" "}
+          {s.failed_tries > 0
+            ? `${plural(s.failed_tries, "failed login")} from ${s.other_city}, one minute apart`
+            : `nothing failed`}
+          {(s.ends_with_success ?? true) ? `, then a successful login from ${s.other_city}.` : "."}
+        </p>
+        <details className="own" ref={own}>
+          <summary>Change this attack or build your own</summary>
+
+          <div className="fields">
+            <label>
+              Person
+              <input value={s.person} onChange={(e) => set({ person: e.target.value })} required />
+            </label>
+            <label>
+              Home city
+              <input
+                value={s.home_city}
+                onChange={(e) => set({ home_city: e.target.value })}
+                required
+              />
+            </label>
+            <label>
+              Other city
+              <input
+                value={s.other_city}
+                onChange={(e) => set({ other_city: e.target.value })}
+                required
+              />
+            </label>
+            <label>
+              Day and time of the home login (YYYY-MM-DD HH:MM)
+              <input
+                value={s.start}
+                onChange={(e) => set({ start: e.target.value })}
+                required
+                pattern="\d{4}-\d{2}-\d{2} \d{2}:\d{2}"
+              />
+            </label>
+            <label>
+              Gap to the other city (minutes)
+              <input
+                type="number"
+                min={0}
+                max={1440}
+                value={s.gap_minutes}
+                onChange={(e) => set({ gap_minutes: int(e.target.value) })}
+              />
+            </label>
+            <label>
+              Failed tries from the other city
+              <input
+                type="number"
+                min={0}
+                max={20}
+                value={s.failed_tries}
+                onChange={(e) => set({ failed_tries: int(e.target.value) })}
+              />
+            </label>
+            <label>
+              Accounts
+              <input
+                type="number"
+                min={1}
+                max={5}
+                value={s.accounts ?? 1}
+                onChange={(e) => set({ accounts: int(e.target.value) })}
+              />
+            </label>
+            <label>
+              Earlier days of usual logins
+              <input
+                type="number"
+                min={0}
+                max={30}
+                value={s.history_days ?? 14}
+                onChange={(e) => set({ history_days: int(e.target.value) })}
+              />
+            </label>
+            <label className="inline">
+              <input
+                type="checkbox"
+                checked={s.ends_with_success ?? true}
+                onChange={(e) => set({ ends_with_success: e.target.checked })}
+              />{" "}
+              Ends with a successful login from the other city
+            </label>
+          </div>
+        </details>
       </form>
 
       <div aria-live="polite" data-testid="challenge-result">
@@ -227,6 +240,12 @@ export function Challenge() {
       </div>
     </div>
   );
+}
+
+/** Show the answer without the presenter having to scroll. */
+function bringIntoView(el: HTMLElement | null) {
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  el?.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
 }
 
 function Verdict({ caught }: { caught: boolean }) {
@@ -241,10 +260,13 @@ function ColumnView({ title, c, id }: { title: string; c: Column; id: string }) 
   return (
     <section className="column" aria-labelledby={`${id}-heading`} data-testid={id}>
       <h3 id={`${id}-heading`}>
-        {title} <Verdict caught={c.caught} />
+        <span className="title">
+          {id === "col-vizhi" && <Eye />} {title}
+        </span>{" "}
+        <Verdict caught={c.caught} />
       </h3>
       {c.raised.length === 0 ? (
-        <p>Nothing raised.</p>
+        <p className="none">Nothing raised.</p>
       ) : (
         <ul>
           {c.raised.map((x) => (
@@ -284,9 +306,11 @@ function Outcome({
 }) {
   const vizhi = r.vizhi.caught ? "caught" : "quiet";
   return (
-    <section className="panel" aria-labelledby="result-heading">
-      <h2 id="result-heading">4. What happened</h2>
-      <p data-testid="guess-check">
+    <section className="outcome" aria-labelledby="result-heading" ref={bringIntoView}>
+      <h2 id="result-heading" className="sr-only">
+        What happened
+      </h2>
+      <p className="guess-check" data-testid="guess-check">
         You said <strong>{said}</strong>. Vizhi: <strong>{vizhi}</strong>.{" "}
         {said === vizhi ? "Your guess was right." : "Your guess was not right."}
       </p>
