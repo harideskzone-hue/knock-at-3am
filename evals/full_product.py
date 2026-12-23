@@ -20,9 +20,9 @@ from pathlib import Path
 from engine.cases import suspected_links
 from engine.new_country import new_country_notices
 from evals.learned import COUNTRY
-from evals.run import BUDGET, WEEKS, week_bounds
+from evals.run import BUDGET, week_bounds
 from evals.systems import Case, Ranker, _alerts, _rr, isolation_forest, order_1
-from evals.worlds import TZ, Company, Record, world_a, world_b
+from evals.worlds import TZ, WEEKS, Company, Record, world_a, world_b
 
 SEEDS = {"A": 20269100, "B": 20269200}
 COMPANIES = 200
