@@ -1,7 +1,58 @@
 # VIZHI
 
-Local login-record watchman. Design: `docs/BLUEPRINT.md` (v1.0, frozen). Status: `docs/STATUS.md`.
-Everything here uses made-up data and runs on one laptop with no cloud, paid API, GPU or LLM.
+**All data here is made up.** Vizhi runs on one laptop at 127.0.0.1, with no cloud, paid
+service, GPU or LLM; nothing is sent anywhere.
+
+## What Vizhi does
+
+Vizhi reads a company's login records (user, time, city, succeeded or failed) and shows which
+ones a person should look at first, and why. Every alert says which rule raised it and shows
+the original lines exactly as received.
+
+**The three rules** raise every required alert:
+
+- **Burst of failed logins**: 5 or more failed logins of one user within 10 minutes.
+- **Two far-apart cities**: one user at two known places at least 200 km apart within an hour.
+- **Night login**: a successful login from 1 to 4 a.m. company time.
+
+Alerts are High, Medium or Low by fixed, visible rules ("order-1"), always written as a word.
+
+**Beyond the three rules** are two fixed extra checks that never raise or hide a required alert:
+a successful login from a country the person has never logged in from (after at least 10
+earlier successful logins on at least 5 days), and a *suspected* shared source (3 or more
+accounts with failed logins from one city new to each, within 6 hours; suspected, never proof). The page also groups
+each person's alerts into cases, offers an optional learned order, a blind-spot map, reviews
+with undo, and a Judge challenge that runs a made-up attack through the real rules.
+
+## Start
+
+    make setup   once (needs network once; Node is pinned in .nvmrc)
+    make demo    then open http://127.0.0.1:8765: 248 alerts, 24 High, 13 Medium, 211 Low
+
+Stop the server with Ctrl+C; `make demo-reset` then starts the demo from scratch.
+`docs/DEMO.md` has the stage steps.
+
+## How well it works, on made-up worlds
+
+`uv run python -m evals.full_product` (writes `evals/results_full_product.json`): 200 made-up
+companies in each of two worlds, on seeds never used for tuning; five cases read a week,
+weeks 2 to 4; a case counts as finding an attack only if at least half its records belong to
+that attack.
+
+| | Required rules only | Isolation Forest | Vizhi with its extra checks |
+|---|---|---|---|
+| World A: attacks found | 59.0% | 53.8% | 74.0% |
+| World A: cases read that found one (precision) | 35.0% | 33.2% | 38.0% |
+| World B: attacks found | 12.6% | 53.3% | 63.1% |
+| World B: precision | 2.5% | 27.6% | 12.5% |
+
+Vizhi minus Isolation Forest, attacks found, 95% interval: World A +17.2 to +23.5 points,
+World B +6.6 to +12.9 points. In World B the Isolation Forest is more precise (27.6% against
+12.5%). **Both worlds have one author, so this is not independent.**
+
+Design: `docs/BLUEPRINT.md` (v1.0, frozen). Decisions: `docs/DECISIONS.md`.
+
+## Commands
 
     make setup   install Python 3.12 + Node dependencies and the test browser (needs network once)
     make dev     working on the page: API on :8765, Vite dev server on :5173 (not for demos)

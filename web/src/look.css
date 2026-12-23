@@ -238,7 +238,13 @@ select {
   color: #fff;
   padding: 0.05rem 0.55rem;
   margin: 0;
-  animation: none; /* styles.css fades from yellow, which white text cannot be read on */
+}
+/* Replaces styles.css's yellow start, which white text cannot be read on: a lighter indigo
+   that still gives white text enough contrast at every moment. */
+@keyframes new-in {
+  from {
+    background: #5a52d5;
+  }
 }
 
 /* ---- overview ---- */
@@ -992,10 +998,22 @@ table.alerts td a:hover {
   color: #2a2391;
 }
 .health {
-  box-shadow: none;
-  background: none;
-  border: 0;
-  padding: 0.4rem 0;
+  /* the real server strip, as a card like the rest of the page */
+  background: #fff;
+  padding: 0.55rem 1.25rem;
+}
+.case > section,
+.person > section {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--round);
+  box-shadow: var(--lift);
+  padding: 1rem 1.25rem;
+  margin-block: 0 1rem;
+}
+.case > section h2,
+.person > section h2 {
+  margin-top: 0;
 }
 
 @media (max-width: 1250px) {

@@ -64,6 +64,22 @@ The Overview never reloads; it updates live. This is the stage-demo test
    - **Honest business trip**: three rules Quiet; Vizhi flags it, and the page says this is a
      false alarm that asking the person closes.
 
+## How well it works (made-up worlds)
+
+From `uv run python -m evals.full_product`: 200 made-up companies per world, seeds never used for
+tuning, five cases read a week, a case counts only if at least half its records belong to the
+attack.
+
+| | Required rules only | Isolation Forest | Vizhi |
+|---|---|---|---|
+| World A: attacks found | 59.0% | 53.8% | 74.0% |
+| World A: precision | 35.0% | 33.2% | 38.0% |
+| World B: attacks found | 12.6% | 53.3% | 63.1% |
+| World B: precision | 2.5% | 27.6% | 12.5% |
+
+Say it plainly: in World B the Isolation Forest is more precise. Both worlds have one author, so
+this is not independent.
+
 ## If something fails
 
 - **Port 8765 in use**: `VIZHI_PORT=8010 make demo`, then open that port.
