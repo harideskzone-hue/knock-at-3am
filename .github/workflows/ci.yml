@@ -17,5 +17,7 @@ jobs:
           node-version-file: .nvmrc
       - name: Browser system libraries
         run: uv run playwright install-deps chromium
+      - name: Allow a network namespace for the offline-demo test (Ubuntu 24.04 blocks it)
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: make setup
       - run: make check

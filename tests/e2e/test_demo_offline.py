@@ -1,6 +1,7 @@
 """Phase 3 Part E9: `make demo` with the network blocked for the whole process tree (macOS
-sandbox profile tools/no_network.sb). An empty demo database is loaded with the sample file
-through the real import; a second start does not load it again."""
+sandbox profile tools/no_network.sb; on Linux a network namespace with only loopback). An empty
+demo database is loaded with the sample file through the real import; a second start does not
+load it again."""
 
 from __future__ import annotations
 
@@ -13,16 +14,25 @@ from pathlib import Path
 
 from playwright.sync_api import BrowserContext, Page, expect
 
+from tests.e2e import ns_bridge
 from tests.e2e.conftest import REPO, LiveServer, _stop_group, free_port, wait_until_up
 from tests.e2e.test_health_page import NetworkGuard, watch
 
 PROFILE = REPO / "tools" / "no_network.sb"
 SAMPLE = REPO / "samples" / "sample_logins.csv"
+BRIDGE = Path(__file__).with_name("ns_bridge.py")
 
 
 def offline(*cmd: str) -> list[str]:
-    # macOS only (the target machine); elsewhere this fails loudly instead of skipping
-    return ["sandbox-exec", "-f", str(PROFILE), *cmd]
+    """The command with every outbound connection refused except loopback. macOS (the target
+    machine): the sandbox profile. Linux (CI): a new network namespace holding only loopback.
+    Anywhere else this fails loudly instead of skipping."""
+    if sys.platform == "darwin":
+        return ["sandbox-exec", "-f", str(PROFILE), *cmd]
+    if sys.platform.startswith("linux"):
+        up_lo = 'ip link set lo up && exec "$@"'
+        return ["unshare", "--user", "--map-root-user", "--net", "sh", "-c", up_lo, "sh", *cmd]
+    raise RuntimeError(f"no way to block the network on {sys.platform}")
 
 
 def overview(url: str) -> dict[str, object]:
@@ -32,7 +42,16 @@ def overview(url: str) -> dict[str, object]:
 
 def demo(db: Path, port: int) -> subprocess.Popen[bytes]:
     env = {**os.environ, "VIZHI_DB": str(db), "VIZHI_PORT": str(port)}
-    return subprocess.Popen(offline("make", "demo"), cwd=REPO, env=env, start_new_session=True)  # noqa: S603
+    cmd: tuple[str, ...] = ("make", "demo")
+    if sys.platform.startswith("linux"):
+        # the namespace has its own loopback: reach the server through tests/e2e/ns_bridge.py
+        bridge = f'"{sys.executable}" "{BRIDGE}" "{bridge_socket(db)}" {port} & exec "$@"'
+        cmd = ("sh", "-c", bridge, "sh", *cmd)
+    return subprocess.Popen(offline(*cmd), cwd=REPO, env=env, start_new_session=True)  # noqa: S603
+
+
+def bridge_socket(db: Path) -> Path:
+    return db.parent / "bridge.sock"
 
 
 def test_the_sandbox_really_blocks_the_network() -> None:
@@ -50,6 +69,7 @@ def test_make_demo_offline_loads_the_sample_into_an_empty_demo_db_once(
     db = tmp_path / "demo.db"  # does not exist yet: a first run from a clean clone
     rows = len(SAMPLE.read_bytes().splitlines()) - 1
     port = free_port()
+    outside = ns_bridge.outside(port, str(bridge_socket(db))) if sys.platform != "darwin" else None
     proc = demo(db, port)
     live = LiveServer(proc, port, db)
     try:
@@ -75,3 +95,5 @@ def test_make_demo_offline_loads_the_sample_into_an_empty_demo_db_once(
         assert overview(live.url)["records"] == rows
     finally:
         _stop_group(proc)
+        if outside is not None:
+            outside.close()
