@@ -35,7 +35,8 @@ export function AlertCentre({ params, refresh }: { params: URLSearchParams; refr
     const q = new URLSearchParams({
       limit: String(PER_PAGE),
       offset: String((page - 1) * PER_PAGE),
-      sort: p.get("sort") === "newest" ? "newest" : "worst",
+      sort:
+        p.get("order") === "learned" ? "learned" : p.get("sort") === "newest" ? "newest" : "worst",
     });
     for (const k of ["rule", "level", "user"] as const) {
       const v = p.get(k);
@@ -77,6 +78,28 @@ export function AlertCentre({ params, refresh }: { params: URLSearchParams; refr
   return (
     <div className="centre">
       <h1>Alert centre</h1>
+      <fieldset className="order-switch" data-testid="order-switch">
+        <legend>Order</legend>
+        <button
+          type="button"
+          aria-pressed={params.get("order") !== "learned"}
+          onClick={() => update("order", "")}
+        >
+          Fixed rules
+        </button>
+        <button
+          type="button"
+          aria-pressed={params.get("order") === "learned"}
+          onClick={() => update("order", "learned")}
+        >
+          Learned order
+        </button>
+        <span className="muted" id="order-help">
+          {params.get("order") === "learned"
+            ? " The same alerts, ranked by points from each person's usual places and hours. Points are a ranking scale, not a chance of an attack."
+            : " The default: High, Medium, Low by fixed, visible rules."}
+        </span>
+      </fieldset>
       <form className="filters" aria-label="Filters" onSubmit={(e) => e.preventDefault()}>
         <label>
           Level
@@ -133,6 +156,7 @@ export function AlertCentre({ params, refresh }: { params: URLSearchParams; refr
         <label>
           Sort
           <select
+            disabled={params.get("order") === "learned"}
             value={params.get("sort") ?? "worst"}
             onChange={(e) => update("sort", e.target.value === "worst" ? "" : e.target.value)}
           >
@@ -189,10 +213,20 @@ function Results({
         <span className="muted">
           {" "}
           · {list.counts.by_level.High} High, {list.counts.by_level.Medium} Medium,{" "}
-          {list.counts.by_level.Low} Low · {list.sort === "worst" ? "worst first" : "newest first"}{" "}
+          {list.counts.by_level.Low} Low ·{" "}
+          {list.sort === "learned"
+            ? "learned order (ledger-1), most points first"
+            : list.sort === "worst"
+              ? "worst first"
+              : "newest first"}{" "}
           · {list.order_note}
         </span>
       </p>
+      {list.learning_off && (
+        <p className="bad" role="status" data-testid="learning-off">
+          {list.learning_off}
+        </p>
+      )}
       {list.total === 0 ? (
         <p className="state" data-testid="no-alerts">
           {filtering ? "No alert matches these filters." : "No alerts yet."}
@@ -206,6 +240,7 @@ function Results({
               <th scope="col">Time ({tz})</th>
               <th scope="col">Reason</th>
               <th scope="col">Rule</th>
+              {list.sort === "learned" && <th scope="col">Points</th>}
             </tr>
           </thead>
           <tbody>
@@ -231,6 +266,12 @@ function Results({
                   {a.fact}
                 </td>
                 <td data-label="Rule">{RULE_WORDS[a.rule]}</td>
+                {list.sort === "learned" && (
+                  <td data-label="Points" data-testid="points">
+                    {a.points === null || a.points === undefined ? "" : (a.points / 100).toFixed(2)}
+                    {a.still_learning && <span className="tag"> still learning</span>}
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>

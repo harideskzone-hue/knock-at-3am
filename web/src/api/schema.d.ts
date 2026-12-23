@@ -306,6 +306,9 @@ export interface components {
             last_local: string;
             /** Last Ts */
             last_ts: number;
+            /** Learning Off */
+            learning_off?: string | null;
+            ledger?: components["schemas"]["LedgerOut"] | null;
             /**
              * Level
              * @enum {string}
@@ -323,6 +326,8 @@ export interface components {
             original_reasons: string[];
             /** Pair */
             pair: number[] | null;
+            /** Points */
+            points?: number | null;
             /** Position */
             position: number;
             /** Reason */
@@ -342,6 +347,8 @@ export interface components {
             rule: "NIGHT" | "BURST" | "TWO_CITY";
             /** Statements */
             statements: components["schemas"]["Statement"][];
+            /** Still Learning */
+            still_learning?: boolean | null;
             /** Too Fast Kmh */
             too_fast_kmh: number | null;
             /** Two Rules */
@@ -376,6 +383,8 @@ export interface components {
             level: "High" | "Medium" | "Low";
             /** Pair */
             pair: number[] | null;
+            /** Points */
+            points?: number | null;
             /** Position */
             position: number;
             /** Reason */
@@ -391,6 +400,8 @@ export interface components {
              * @enum {string}
              */
             rule: "NIGHT" | "BURST" | "TWO_CITY";
+            /** Still Learning */
+            still_learning?: boolean | null;
             /** Too Fast Kmh */
             too_fast_kmh: number | null;
             /** Two Rules */
@@ -411,6 +422,8 @@ export interface components {
             distance_not_checked: number;
             /** Items */
             items: components["schemas"]["AlertItem"][];
+            /** Learning Off */
+            learning_off?: string | null;
             /** Limit */
             limit: number;
             /** Newest Id */
@@ -425,7 +438,7 @@ export interface components {
              * Sort
              * @enum {string}
              */
-            sort: "worst" | "newest";
+            sort: "worst" | "newest" | "learned";
             /** Total */
             total: number;
         };
@@ -765,6 +778,42 @@ export interface components {
             sha256: string;
             /** Unknown City */
             unknown_city: number;
+        };
+        /**
+         * LedgerOut
+         * @description The learned order's points for this alert: its strongest login's rows, which add up
+         *     exactly to the total. A ranking scale, never a percentage or a chance of an attack.
+         */
+        LedgerOut: {
+            /** Earlier Logins */
+            earlier_logins: number;
+            /** Held */
+            held: boolean;
+            /** Rows */
+            rows: components["schemas"]["LedgerRow"][];
+            /** Still Learning */
+            still_learning: boolean;
+            /** Strongest Event Id */
+            strongest_event_id: number;
+            /** Strongest Local */
+            strongest_local: string;
+            /** Total */
+            total: number;
+            /** Version */
+            version: string;
+            /** Weights */
+            weights: {
+                [key: string]: number;
+            };
+        };
+        /** LedgerRow */
+        LedgerRow: {
+            /** Hundredths */
+            hundredths: number;
+            /** Kind */
+            kind: string;
+            /** Words */
+            words: string;
         };
         /** LineOut */
         LineOut: {
@@ -1108,7 +1157,8 @@ export interface operations {
                 since?: number | null;
                 /** @description UTC ms; groups starting later are out */
                 until?: number | null;
-                sort?: "worst" | "newest";
+                /** @description worst = order-1 (the default); learned = the learned order */
+                sort?: "worst" | "newest" | "learned";
                 limit?: number;
                 offset?: number;
             };

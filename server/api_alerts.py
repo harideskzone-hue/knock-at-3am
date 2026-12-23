@@ -21,6 +21,8 @@ from engine.alert_order import ORDER_NOTE, ORDER_VERSION
 from engine.alerts import Rule
 from engine.events import make_user_key
 from engine.explain import plain_limits, plural, why_lines
+from engine.ledger import LEDGER_VERSION, Evidence, LedgerError, alert_points, points
+from engine.ledger_weights import FROZEN
 from engine.new_country import RULE_ID as NEW_COUNTRY
 from engine.new_country import notice_text
 from server.alerts_store import FUTURE_MS, distance_not_checked, load_places
@@ -28,6 +30,7 @@ from server.alerts_view import Entry, SnapshotCache, ordered_snapshot, state_key
 from server.api_ingest import ErrorBody, EventOut, event_out
 from server.db.connection import Role, connect
 from server.ingest import SKIPPED
+from server.learned import OFF, LearnedCache, current_evidence
 from server.notices import NoticeCache, current_notices
 
 RuleName = Literal["NIGHT", "BURST", "TWO_CITY"]
@@ -61,6 +64,8 @@ class AlertItem(BaseModel):
     repeats: int
     two_rules: bool
     too_fast_kmh: float | None
+    points: int | None = None  # learned order only: whole hundredths of a point, never a %
+    still_learning: bool | None = None  # learned order only: fewer than 10 earlier logins
 
 
 class Counts(BaseModel):
@@ -73,7 +78,8 @@ class AlertList(BaseModel):
     all_total: int  # alerts in the current view, before any filter
     offset: int
     limit: int
-    sort: Literal["worst", "newest"]
+    sort: Literal["worst", "newest", "learned"]
+    learning_off: str | None = None  # why the learned order was not used, if it was asked for
     items: list[AlertItem]
     counts: Counts  # for the current filters
     order_version: str
@@ -121,7 +127,30 @@ class Statement(BaseModel):
     text: str
 
 
+class LedgerRow(BaseModel):
+    kind: str  # place, time, speed, failures, floor
+    words: str
+    hundredths: int
+
+
+class LedgerOut(BaseModel):
+    """The learned order's points for this alert: its strongest login's rows, which add up
+    exactly to the total. A ranking scale, never a percentage or a chance of an attack."""
+
+    version: str
+    weights: dict[str, float]
+    strongest_event_id: int
+    strongest_local: str
+    still_learning: bool
+    earlier_logins: int
+    held: bool
+    rows: list[LedgerRow]
+    total: int
+
+
 class AlertDetail(AlertItem):
+    ledger: LedgerOut | None = None
+    learning_off: str | None = None
     records: list[RecordOut]
     guessed_by: list[RecordOut]
     alerts: list[StoredAlert]
@@ -330,6 +359,43 @@ def overview_sentence(entries: list[Entry], places: dict[int, str]) -> str:
     return f"No High alerts; {plural(len(entries), 'alert')} in all. {start}"
 
 
+def _ledger(
+    e: Entry, ev: dict[int, Evidence], off: str | None, tz: str, ts_of: dict[int, int]
+) -> tuple[LedgerOut | None, str | None]:
+    if off is not None:
+        return None, off
+    try:
+        total, strongest = alert_points(e.view.record_ids, ev, FROZEN)
+        x = ev[strongest]
+        pts = points(x, FROZEN)
+    except (LedgerError, KeyError, ArithmeticError) as exc:
+        return None, OFF.format(why=str(exc) or type(exc).__name__)
+    return (
+        LedgerOut(
+            version=LEDGER_VERSION,
+            weights={
+                "place": FROZEN.place,
+                "time": FROZEN.time,
+                "speed": FROZEN.speed,
+                "failures": FROZEN.failures,
+            },  # fmt: skip
+            strongest_event_id=strongest,
+            strongest_local=_local(ts_of[strongest], tz),
+            still_learning=x.learning,
+            earlier_logins=x.earlier_logins,
+            held=x.held,
+            rows=[LedgerRow(kind=r.kind, words=r.words, hundredths=r.hundredths) for r in pts.rows],
+            total=total,
+        ),
+        None,
+    )
+
+
+def _learned(e: Entry, ev: dict[int, Evidence]) -> tuple[int, bool]:
+    pts, strongest = alert_points(e.view.record_ids, ev, FROZEN)
+    return pts, ev[strongest].learning
+
+
 def beyond_line(uncaught: int, caught: int) -> str:
     if uncaught == 0 and caught == 0:
         return ""
@@ -426,6 +492,7 @@ def build_alert_router(db_path: Path, tz: str, cache: SnapshotCache | None = Non
     router = APIRouter(prefix="/api")
     snapshot_cache = cache if cache is not None else SnapshotCache()
     notice_cache = NoticeCache()
+    learned_cache = LearnedCache()
 
     def _open() -> sqlite3.Connection:
         return connect(db_path, Role.CORE, create=False)
@@ -444,15 +511,21 @@ def build_alert_router(db_path: Path, tz: str, cache: SnapshotCache | None = Non
         until: int | None = Query(
             None, ge=0, le=MAX_TS, description="UTC ms; groups starting later are out"
         ),
-        sort: Literal["worst", "newest"] = "worst",
+        sort: Literal["worst", "newest", "learned"] = Query(
+            "worst", description="worst = order-1 (the default); learned = the learned order"
+        ),
         limit: int = Query(50, ge=1, le=500),
         offset: int = Query(0, ge=0),
     ) -> AlertList:
         conn = _open()
+        off: str | None = None
+        ev: dict[int, Evidence] = {}
         try:
             conn.execute("BEGIN")
             entries = _read(conn)
             unchecked = distance_not_checked(conn)
+            if sort == "learned":
+                ev, off = current_evidence(conn, tz, learned_cache)
             conn.execute("ROLLBACK")
         finally:
             conn.close()
@@ -465,15 +538,30 @@ def build_alert_router(db_path: Path, tz: str, cache: SnapshotCache | None = Non
             and (since is None or e.view.last_ts >= since)
             and (until is None or e.view.first_ts <= until)
         ]
+        scored: dict[int, tuple[int, bool]] = {}
+        if sort == "learned" and off is None:
+            try:
+                scored = {e.view.id: _learned(e, ev) for e in chosen}
+            except (LedgerError, KeyError, ArithmeticError) as exc:
+                off = OFF.format(why=str(exc) or type(exc).__name__)
         if sort == "newest":
             chosen = sorted(chosen, key=lambda e: (e.view.last_ts, e.view.id), reverse=True)
+        elif scored:
+            chosen = sorted(chosen, key=lambda e: (-scored[e.view.id][0], -e.view.last_ts,
+                                                   e.view.id))  # fmt: skip
+        page = chosen[offset : offset + limit]
+        items = [_item(e, tz) for e in page]
+        for it in items:
+            if it.id in scored:
+                it.points, it.still_learning = scored[it.id]
         return AlertList(
             total=len(chosen),
             all_total=len(entries),
             offset=offset,
             limit=limit,
-            sort=sort,
-            items=[_item(e, tz) for e in chosen[offset : offset + limit]],
+            sort="worst" if off is not None else sort,
+            learning_off=off,
+            items=items,
             counts=_counts(chosen),
             order_version=ORDER_VERSION,
             order_note=ORDER_NOTE,
@@ -516,6 +604,7 @@ def build_alert_router(db_path: Path, tz: str, cache: SnapshotCache | None = Non
                     (wanted,),
                 )
             }
+            ev, off = current_evidence(conn, tz, learned_cache)
             conn.execute("ROLLBACK")
         finally:
             conn.close()
@@ -536,8 +625,11 @@ def build_alert_router(db_path: Path, tz: str, cache: SnapshotCache | None = Non
                 plain_limits(Rule(a["rule"]), json.loads(a["params_json"])) for a in stored
             )
         )
+        ledger, off = _ledger(entry, ev, off, tz, {r.id: r.ts_utc for r in records})
         return AlertDetail(
             **_item(entry, tz).model_dump(),
+            ledger=ledger,
+            learning_off=off,
             records=records,
             guessed_by=guessed,
             alerts=[

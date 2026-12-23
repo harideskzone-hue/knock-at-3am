@@ -6,7 +6,15 @@
   },
   "companies_per_world": 200,
   "budget_cases_per_week": 5,
-  "code_fingerprint": "8631cfef7480c0d4",
+  "code_fingerprint": "20e88e7e9d5fd155",
+  "learned_weights": {
+    "place": 1.0,
+    "time": 2.0,
+    "speed": 0.0,
+    "failures": 2.0,
+    "fitted_on": "World A tuning seed 20261001 only (evals/fit.json)"
+  },
+  "phase5_gate": "learned order beats order-1 on World B with the 95% interval of the difference above zero",
   "world_C": "not run: no separately written generator exists yet (blueprint section 11)",
   "notes": [
     "World A is for tuning; World B is a second generator with different behaviour and attack families. Both were written by the same author: World B is not independent.",
@@ -142,8 +150,55 @@
             "spray": "100 of 107",
             "takeover": "130 of 131"
           }
+        },
+        {
+          "system": "learned order (ledger-1, frozen weights)",
+          "attacks_found_share": {
+            "value": 0.6383,
+            "ci95": [
+              0.5967,
+              0.675
+            ]
+          },
+          "recall_visible": {
+            "value": 0.8034,
+            "ci95": [
+              0.7691,
+              0.8382
+            ]
+          },
+          "precision": {
+            "value": 0.355,
+            "ci95": [
+              0.3289,
+              0.38
+            ]
+          },
+          "counts": {
+            "read": 1769,
+            "read_hit": 628,
+            "attacks": 600,
+            "found": 383,
+            "visible": 468,
+            "visible_found": 376
+          },
+          "found_by_family": {
+            "copycat": "2 of 126",
+            "night thief own city": "114 of 118",
+            "slow thief": "36 of 118",
+            "spray": "102 of 107",
+            "takeover": "129 of 131"
+          }
         }
-      ]
+      ],
+      "learned_minus_order_1": {
+        "difference": 0.0417,
+        "ci95": [
+          0.0233,
+          0.0617
+        ],
+        "passed": true
+      }
     },
     "B": {
       "records": 140988,
@@ -274,9 +329,57 @@
             "slow guessing": "92 of 104",
             "stuffing at dawn": "97 of 97"
           }
+        },
+        {
+          "system": "learned order (ledger-1, frozen weights)",
+          "attacks_found_share": {
+            "value": 0.1583,
+            "ci95": [
+              0.128,
+              0.1903
+            ]
+          },
+          "recall_visible": {
+            "value": 0.1935,
+            "ci95": [
+              0.1552,
+              0.2324
+            ]
+          },
+          "precision": {
+            "value": 0.0318,
+            "ci95": [
+              0.0249,
+              0.039
+            ]
+          },
+          "counts": {
+            "read": 2952,
+            "read_hit": 94,
+            "attacks": 581,
+            "found": 92,
+            "visible": 465,
+            "visible_found": 90
+          },
+          "found_by_family": {
+            "copycat": "0 of 84",
+            "late hijack": "15 of 105",
+            "near-country thief": "11 of 96",
+            "night thief own city": "26 of 95",
+            "slow guessing": "19 of 104",
+            "stuffing at dawn": "21 of 97"
+          }
         }
-      ]
+      ],
+      "learned_minus_order_1": {
+        "difference": 0.0258,
+        "ci95": [
+          0.0053,
+          0.0462
+        ],
+        "passed": true
+      }
     }
   },
-  "seconds": 100.0
+  "seconds": 106.1
 }

@@ -68,7 +68,8 @@ def test_one_command_writes_the_results(tmp_path: Path) -> None:
     assert set(r["worlds"]) == {"A", "B"}
     for w in r["worlds"].values():
         names = [s["system"] for s in w["systems"]]
-        assert names == list(SYSTEMS)
+        assert names == [*SYSTEMS, run.LEARNED]
+        assert set(w["learned_minus_order_1"]) == {"difference", "ci95", "passed"}
         for s in w["systems"]:
             for k in ("attacks_found_share", "recall_visible", "precision"):
                 assert set(s[k]) == {"value", "ci95"}

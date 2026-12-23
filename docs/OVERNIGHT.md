@@ -53,3 +53,21 @@ and tag.
 - Isolation Forest is written in plain Python (D92): scikit-learn and numpy are not installed.
 - Tests: make check 963 passed; tests/evals (6). Honest note: these tests were written together with the code, not
   each one failing first.
+
+## Step D: Phase 5, learned order (tag phase5) - PASSED THE GATE (narrowly)
+
+- Weights fitted on World A tuning seed 20261001 only: place 1, time 2, speed 0, failures 2
+  (evals/fit.json), frozen in engine/ledger_weights.py before World B was scored once.
+- Gate on World B: learned order 15.8% of attacks found at 5 cases a week (12.8 to 19.0)
+  against order-1 13.3% (10.3 to 16.3); difference +2.58 points, 95% interval +0.53 to +4.62,
+  above zero. World A (reported seed): 63.8% against 59.7%, difference +4.17 (2.33 to 6.17).
+  The gain is small; in World B both are far below the Isolation Forest (54.9%), because the
+  learned order can only re-rank the required alerts.
+- In the product: Alert centre switch "Fixed rules | Learned order" (order-1 default), points
+  column (whole hundredths shown as 12.34), "still learning" under 10 earlier logins, detail
+  rows that add up; learning turns off with a message on any error.
+- Timing on 100,000 records / 18,761 alerts (review/measure_learned_stepD.txt): first learned
+  request 1,269 ms (ledger built), then median 142 ms.
+- Tests: make check 983 passed.
+- Not built (D94): crowd and slow-guessing points, case bonus, evidence quality, uncertainty
+  range, tiers. Tests were written with the code, not each failing first.

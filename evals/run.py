@@ -19,7 +19,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from engine.ledger_weights import FROZEN
 from engine.rules import km
+from evals.learned import ranker
 from evals.systems import POINTS, SYSTEMS, Ranker
 from evals.worlds import START, WEEKS, ZONE, Attack, Company, Record, world_a, world_b
 
@@ -139,6 +141,26 @@ def measure(name: str, ts: list[Tally], rng: random.Random) -> dict[str, object]
     }
 
 
+LEARNED = "learned order (ledger-1, frozen weights)"
+ALL_SYSTEMS: dict[str, Ranker] = {**SYSTEMS, LEARNED: ranker(FROZEN)}
+ORDER_1 = "order-1 (three rules, fixed order)"
+
+
+def gate(fixed: list[Tally], learned: list[Tally], rng: random.Random) -> dict[str, object]:
+    """Phase 5 gate: learned minus order-1, attacks found at 5 cases a week, paired by company,
+    95% interval from 1,000 resamples of whole companies. Passes only if the low end is > 0."""
+    pairs = list(zip(fixed, learned, strict=True))
+
+    def diff(ps: list[tuple[Tally, Tally]]) -> float:
+        planted = sum(a.attacks for a, _ in ps)
+        return (sum(b.found for _, b in ps) - sum(a.found for a, _ in ps)) / max(planted, 1)
+
+    vals = sorted(diff([pairs[rng.randrange(len(pairs))] for _ in pairs]) for _ in range(1000))
+    lo, hi = vals[25], vals[974]
+    return {"difference": round(diff(pairs), 4), "ci95": [round(lo, 4), round(hi, 4)],
+            "passed": lo > 0}  # fmt: skip
+
+
 def fingerprint() -> str:
     h = hashlib.sha256()
     root = Path(__file__).resolve().parents[1]
@@ -160,6 +182,15 @@ def main(argv: list[str] | None = None) -> dict[str, object]:
         "companies_per_world": args.companies,
         "budget_cases_per_week": BUDGET,
         "code_fingerprint": fingerprint(),
+        "learned_weights": {
+            "place": FROZEN.place,
+            "time": FROZEN.time,
+            "speed": FROZEN.speed,
+            "failures": FROZEN.failures,
+            "fitted_on": "World A tuning seed 20261001 only (evals/fit.json)",
+        },
+        "phase5_gate": "learned order beats order-1 on World B with the 95% interval of the "
+        "difference above zero",
         "world_C": "not run: no separately written generator exists yet (blueprint section 11)",
         "notes": [
             "World A is for tuning; World B is a second generator with different behaviour and "
@@ -182,10 +213,11 @@ def main(argv: list[str] | None = None) -> dict[str, object]:
             "records": sum(len(c.records) for c in companies),
             "attacks": sum(len(c.attacks) for c in companies),
             "harmless_planted": dict(sorted(harmless.items())),
-            "systems": [
-                measure(n, [score(c, r) for c in companies], rng) for n, r in SYSTEMS.items()
-            ],  # fmt: skip
         }
+        tallies = {n: [score(c, r) for c in companies] for n, r in ALL_SYSTEMS.items()}
+        world = result["worlds"][w]  # type: ignore[index]
+        world["systems"] = [measure(n, t, rng) for n, t in tallies.items()]
+        world["learned_minus_order_1"] = gate(tallies[ORDER_1], tallies[LEARNED], random.Random(11))
     result["seconds"] = round(time.perf_counter() - started, 1)
     args.out.write_text(json.dumps(result, indent=2) + "\n")
     return result
@@ -196,3 +228,4 @@ if __name__ == "__main__":
     for w, d in r["worlds"].items():  # type: ignore[attr-defined]
         for s in d["systems"]:
             print(w, s["system"], s["attacks_found_share"], s["precision"])
+        print(w, "learned minus order-1:", d["learned_minus_order_1"])

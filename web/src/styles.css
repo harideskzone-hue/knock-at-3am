@@ -894,3 +894,26 @@ button.as-link {
     grid-template-columns: 1fr;
   }
 }
+
+.order-switch {
+  border: 0;
+  padding: 0;
+  margin: 0 0 0.5rem;
+}
+.order-switch legend {
+  font-weight: 600;
+  margin-bottom: 0.2rem;
+}
+.order-switch button[aria-pressed="true"] {
+  background: #1f3f8f;
+  color: #fff;
+}
+.tag {
+  font-size: 0.8rem;
+  color: #5a5a5a;
+}
+.ledger td.n,
+.ledger th.n {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

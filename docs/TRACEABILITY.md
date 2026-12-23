@@ -215,3 +215,16 @@ Test paths are under `tests/`. Names with `*` stand for the whole file.
 | C3 | Labels never reach the engine | `::test_records_carry_no_label`, `::test_rankings_do_not_change_when_the_labels_do` | done |
 | C4 | order-1, newest first, Isolation Forest (past only), 5 cases a week, precision, recall, 95% company resampling | `::test_the_forest_sees_only_the_past`, `::test_one_command_writes_the_results` | done |
 | C5 | One command writes evals/results.json; World C not run, said so | `make eval`; `results.json` "world_C" | done |
+
+## Overnight Step D: Phase 5, learned order
+
+| # | Requirement | Test | Status |
+|---|---|---|---|
+| D1 | Usual places and hours, smoothed, never zero; sums to 1 | `unit/test_ledger.py::test_probabilities_are_never_zero_and_sum_to_one` | done |
+| D2 | Bits for and against; finite for empty history, one login, unknown cities, very old history, 100,000 logins | `::test_bits_are_finite_in_hard_cases`, `::test_100000_logins`, `::test_usual_places_relax_and_strange_ones_do_not` | done |
+| D3 | A login uses only earlier records | `::test_a_login_uses_only_earlier_records` | done |
+| D4 | Integer points whose shown rows add up exactly; no percentage | `::test_rows_add_up_exactly_and_the_floor_is_shown`, `contract/test_learned_api.py::test_the_detail_rows_add_up_and_say_no_percentage`, e2e | done |
+| D5 | Fit on World A tuning seeds only, freeze, score World B once; gate | `evals/fit.py`, `evals/fit.json`, `engine/ledger_weights.py`, `evals/results.json` | done: +2.58 (0.53 to 4.62) |
+| D6 | order-1 default; switch; both list the same alerts | `contract/test_learned_api.py` (2), `e2e/test_learned_ui.py` | done |
+| D7 | Fewer than 10 earlier logins: still learning | `unit/test_ledger.py::test_still_learning_below_ten_earlier_logins`, `contract/test_learned_api.py::test_still_learning_is_shown` | done |
+| D8 | Any error or non-finite number turns learning off with a message; rules continue | `contract/test_learned_api.py::test_a_ledger_error_turns_learning_off_and_the_rules_continue` | done |

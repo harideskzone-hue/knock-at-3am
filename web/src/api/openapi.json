@@ -81,6 +81,27 @@
             "title": "Last Ts",
             "type": "integer"
           },
+          "learning_off": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Learning Off"
+          },
+          "ledger": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LedgerOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "level": {
             "enum": [
               "High",
@@ -133,6 +154,17 @@
             ],
             "title": "Pair"
           },
+          "points": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Points"
+          },
           "position": {
             "title": "Position",
             "type": "integer"
@@ -178,6 +210,17 @@
             },
             "title": "Statements",
             "type": "array"
+          },
+          "still_learning": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Still Learning"
           },
           "too_fast_kmh": {
             "anyOf": [
@@ -301,6 +344,17 @@
             ],
             "title": "Pair"
           },
+          "points": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Points"
+          },
           "position": {
             "title": "Position",
             "type": "integer"
@@ -332,6 +386,17 @@
             ],
             "title": "Rule",
             "type": "string"
+          },
+          "still_learning": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Still Learning"
           },
           "too_fast_kmh": {
             "anyOf": [
@@ -405,6 +470,17 @@
             "title": "Items",
             "type": "array"
           },
+          "learning_off": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Learning Off"
+          },
           "limit": {
             "title": "Limit",
             "type": "integer"
@@ -428,7 +504,8 @@
           "sort": {
             "enum": [
               "worst",
-              "newest"
+              "newest",
+              "learned"
             ],
             "title": "Sort",
             "type": "string"
@@ -1435,6 +1512,89 @@
           "imported_at"
         ],
         "title": "ImportSummary",
+        "type": "object"
+      },
+      "LedgerOut": {
+        "description": "The learned order's points for this alert: its strongest login's rows, which add up\nexactly to the total. A ranking scale, never a percentage or a chance of an attack.",
+        "properties": {
+          "earlier_logins": {
+            "title": "Earlier Logins",
+            "type": "integer"
+          },
+          "held": {
+            "title": "Held",
+            "type": "boolean"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/LedgerRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "still_learning": {
+            "title": "Still Learning",
+            "type": "boolean"
+          },
+          "strongest_event_id": {
+            "title": "Strongest Event Id",
+            "type": "integer"
+          },
+          "strongest_local": {
+            "title": "Strongest Local",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          },
+          "weights": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Weights",
+            "type": "object"
+          }
+        },
+        "required": [
+          "version",
+          "weights",
+          "strongest_event_id",
+          "strongest_local",
+          "still_learning",
+          "earlier_logins",
+          "held",
+          "rows",
+          "total"
+        ],
+        "title": "LedgerOut",
+        "type": "object"
+      },
+      "LedgerRow": {
+        "properties": {
+          "hundredths": {
+            "title": "Hundredths",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "words": {
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "words",
+          "hundredths"
+        ],
+        "title": "LedgerRow",
         "type": "object"
       },
       "LineOut": {
@@ -2459,14 +2619,17 @@
             }
           },
           {
+            "description": "worst = order-1 (the default); learned = the learned order",
             "in": "query",
             "name": "sort",
             "required": false,
             "schema": {
               "default": "worst",
+              "description": "worst = order-1 (the default); learned = the learned order",
               "enum": [
                 "worst",
-                "newest"
+                "newest",
+                "learned"
               ],
               "title": "Sort",
               "type": "string"

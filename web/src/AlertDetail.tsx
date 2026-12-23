@@ -106,6 +106,44 @@ export function AlertDetail({ id, refresh }: { id: number; refresh: number }) {
         <h2 id="limits-heading">Rule limits</h2>
         <p data-testid="limits">{a.limits_text.join("; ")}</p>
       </section>
+      <section aria-labelledby="ledger-heading" data-testid="ledger">
+        <h2 id="ledger-heading">Learned order: points</h2>
+        {a.learning_off ? (
+          <p className="bad" data-testid="learning-off">
+            {a.learning_off}
+          </p>
+        ) : a.ledger ? (
+          <>
+            <p className="muted">
+              Only used when “Learned order” is chosen in the Alert centre; the fixed rules above
+              decide the level. Points come from the strongest login ({a.ledger.strongest_local}{" "}
+              company time) compared with this person's earlier logins only
+              {a.ledger.still_learning
+                ? ` — still learning: ${a.ledger.earlier_logins} earlier logins, fewer than 10.`
+                : "."}{" "}
+              They are a ranking scale, not a chance of an attack.
+            </p>
+            <table className="ledger" data-testid="ledger-rows">
+              <tbody>
+                {a.ledger.rows.map((r) => (
+                  <tr key={r.kind}>
+                    <th scope="row">{r.kind}</th>
+                    <td>{r.words}</td>
+                    <td className="n">{(r.hundredths / 100).toFixed(2)}</td>
+                  </tr>
+                ))}
+                <tr>
+                  <th scope="row">total</th>
+                  <td>the rows added up</td>
+                  <td className="n" data-testid="ledger-total">
+                    {(a.ledger.total / 100).toFixed(2)}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </>
+        ) : null}
+      </section>
       <section aria-labelledby="notes-heading">
         <h2 id="notes-heading">Notes and history</h2>
         <h3>
