@@ -238,3 +238,15 @@ Test paths are under `tests/`. Names with `*` stand for the whole file.
 | E3 | Timeline and original lines | `contract/test_cases_api.py::test_a_case_page_has_the_timeline_and_original_lines`, e2e | done |
 | E4 | Suspected link: at least 3 accounts, failures, same unfamiliar city, within 6 hours, with its reason | `unit/test_cases.py` (3), `contract/test_cases_api.py` (2) | done |
 | E5 | No relationship graph; axe at both sizes | `e2e/test_cases_ui.py::test_axe_on_cases_at_both_sizes` | done |
+
+## Overnight Step F: Phase 7, blind spots and review
+
+| # | Requirement | Test | Status |
+|---|---|---|---|
+| F1 | Per person, 24 hours by place, caught or quiet, made by running the real engine | `unit/test_blind_spots.py::test_the_rows_and_the_states`, `::test_a_new_person_has_no_notice_yet` | done |
+| F2 | Every shown cell tested against the engine | `unit/test_blind_spots.py::test_every_cell_matches_the_engine_on_the_whole_history`, `contract/test_review_api.py::test_the_map_matches_the_engine_cell_by_cell_and_is_fast`, `e2e/test_review_ui.py::test_the_map_shows_the_engine_cells` | done |
+| F3 | Under 1 s a person | `unit/test_blind_spots.py::test_under_one_second_for_a_person_with_5000_records`, contract test (every sample person), review/measure_map_stepF.txt | done |
+| F4 | Review: it was them, not them, not sure, with undo and audit | `contract/test_review_api.py` (2), `e2e/test_review_ui.py::test_review_and_undo_on_a_case` | done |
+| F5 | Reviews never remove or lower a required alert | `contract/test_review_api.py::test_review_undo_and_audit_never_change_an_alert`, e2e | done |
+| F6 | K-9: a new country teaches nothing until "it was them"; only the reviewed person | `unit/test_blind_spots.py::test_k9_...`, `contract/test_review_api.py::test_k9_...` | done |
+| F7 | axe at both sizes, no sideways scrolling | `e2e/test_review_ui.py::test_axe_on_review_and_map_at_both_sizes` | done |

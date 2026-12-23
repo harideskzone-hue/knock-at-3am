@@ -177,12 +177,13 @@ class Profile:
                      for d, share in ((0, 0.5), (-1, 0.25), (1, 0.25)))  # fmt: skip
         return (smooth + K * m_h) / (self.person.get((u, "all"), t) + K)
 
-    def learn(self, u: str, c: int, h: int, t: int) -> None:
+    def learn(self, u: str, c: int, h: int, t: int, company: bool = True) -> None:
         g = self.country[c]
         for k in ((u, "all"), (u, "g", g), (u, "c", c), (u, "h", h)):
             self.person.add(k, t)
-        for k2 in ("all", ("g", g), ("c", c), ("h", h)):
-            self.company.add(k2, t)
+        if company:
+            for k2 in ("all", ("g", g), ("c", c), ("h", h)):
+                self.company.add(k2, t)
 
 
 def evidence(
@@ -190,7 +191,11 @@ def evidence(
     places: Mapping[int, PlacePoint],
     country_of: Mapping[int, str],
     tz: str,
+    released: frozenset[int] = frozenset(),
 ) -> dict[int, Evidence]:
+    """released: ids of logins the owner said "it was them" about (in a reviewed case). A
+    successful login from a new country teaches nothing unless its id is released (K-9); the
+    ids are records of one person, so trust never reaches anyone else."""
     recs = sorted(records, key=lambda r: (r.ts_utc, r.id))
     if not recs:
         return {}
@@ -220,11 +225,15 @@ def evidence(
             hours = max((t - prev.ts_utc) / 3_600_000, 1 / 3600)
             fast = km(places[prev.place_id], places[r.place_id]) / hours > FAST_KMH  # type: ignore[index]
         recent = [x for x in fails[u] if t - x <= FAIL_WINDOW_MS]
-        held = bool(r.success and earlier[u] > 0 and g not in seen_countries[u])
+        held = bool(
+            r.success and earlier[u] > 0 and g not in seen_countries[u] and r.id not in released
+        )
         out[r.id] = Evidence(r.id, place_bits, time_bits, fast, len(recent), earlier[u], held)
         # learn after judging: only clean successful logins teach
         if r.success and not held:
-            prof.learn(u, c, h, t)
+            # a login released by its owner teaches that person only, never the company (K-9)
+            freed = r.id in released and earlier[u] > 0 and g not in seen_countries[u]
+            prof.learn(u, c, h, t, company=not freed)
             seen_countries[u].add(g)
         if r.success:
             earlier[u] += 1

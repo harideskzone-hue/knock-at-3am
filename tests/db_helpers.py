@@ -23,6 +23,7 @@ INSERT_ONLY = (
     "audit_log",
     "schema_migration",
     "rule_coverage",
+    "review_undo",
 )
 
 # Every table in section 12 (plus schema_migration).
@@ -55,6 +56,7 @@ TAMPER_COLUMN = {
     "audit_log": "detail",
     "schema_migration": "name",
     "rule_coverage": "covered_at",
+    "review_undo": "reviewer",
 }
 
 KEY = OrderKey(1_700_000_000_000, "priya", "Chennai", True, 0).encode()
@@ -120,6 +122,14 @@ def seed_all(conn: sqlite3.Connection) -> None:
         conn.execute(
             "INSERT INTO rule_coverage(id, rule_version, from_event_id, to_event_id, covered_at)"
             " VALUES (1,'rules-1',1,1,1700000000450)"
+        )
+    has_undo = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='review_undo'"
+    ).fetchone()
+    if has_undo:  # migration 0005 and later
+        conn.execute(
+            "INSERT INTO review_undo(id, review_id, reviewer, ts)"
+            " VALUES (1,1,'Owner',1700000000460)"
         )
     audit_append(conn, ts=1700000000500, actor="core", action="seed", target="alert:1", detail="{}")
 

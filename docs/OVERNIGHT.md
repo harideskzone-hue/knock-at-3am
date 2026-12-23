@@ -80,3 +80,16 @@ and tag.
 - Every required alert in exactly one case (tested on the sample and 500 random alerts).
 - Tests: make check 996 passed. Offline demo 248 (24/13/211); demo-reset ok.
 - Not built (D97): case notes, case-level review.
+
+## Step F: Phase 7, blind spots and review (tag phase7) - PASSED
+
+- Person page with the blind-spot map (GET /api/people/{key}); review buttons It was them /
+  Not them / Not sure with undo on the case page; migration 0005 adds insert-only review_undo.
+- Every shown cell equals a whole-history run of the real engine (unit: 6 random histories;
+  API: every eighth sample person, every cell; browser: one person, every cell).
+- Map timing: sample, every person under 1 s; 100,000-record database, 50 people: median
+  37 ms, worst 62 ms (review/measure_map_stepF.txt); one person with 5,000 records: 269 ms.
+- Reviews and undo leave every alert's id, level and order-1 place unchanged (tested); each
+  is in the audit chain. K-9 tested in the engine and through the API (ravi and uma).
+- Tests: make check 1,015 passed. Offline demo 248 (24/13/211); demo-reset ok.
+- Not built: trust expiry, "smallest change that would be caught", roles (D98-D100).

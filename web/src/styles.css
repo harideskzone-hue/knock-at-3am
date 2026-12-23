@@ -917,3 +917,47 @@ button.as-link {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+.map-scroll {
+  position: relative; /* keeps the screen-reader text inside the scroller */
+  overflow-x: auto;
+  max-width: 100%;
+}
+.bmap {
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+.bmap th,
+.bmap td {
+  border: 1px solid #c8c8c8;
+  padding: 0.15rem 0.25rem;
+  text-align: center;
+}
+.bmap th[scope="row"] {
+  text-align: left;
+  white-space: nowrap;
+}
+.bmap .cell-caught {
+  background: #dbe8ff;
+  color: #10306b;
+  font-weight: 700;
+}
+.bmap .cell-noticed {
+  background: #fff1c9;
+  color: #5a4300;
+  font-weight: 700;
+}
+.bmap .cell-quiet {
+  background: #ffffff;
+  color: #5a5a5a;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

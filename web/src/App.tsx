@@ -9,6 +9,7 @@ import { HealthStatus } from "./HealthStatus";
 import { ImportPanel } from "./ImportPanel";
 import { noteNewest, useLive } from "./live";
 import { Overview } from "./Overview";
+import { Person } from "./Person";
 import { useRoute } from "./route";
 
 const NAV = [
@@ -23,7 +24,12 @@ const NAV = [
 export function App() {
   const route = useRoute();
   const { refresh, connection } = useLive();
-  const current = route.name === "alert" ? "alerts" : route.name === "case" ? "cases" : route.name;
+  const current =
+    route.name === "alert"
+      ? "alerts"
+      : route.name === "case" || route.name === "person"
+        ? "cases"
+        : route.name;
   // What exists when the page opens is not "New"; alerts created after it are.
   useEffect(() => {
     void call<AlertList>("/api/alerts?limit=1").then((r) => {
@@ -78,6 +84,7 @@ export function App() {
         {route.name === "challenge" && <Challenge />}
         {route.name === "cases" && <Cases refresh={refresh} />}
         {route.name === "case" && <CaseDetail id={route.id} refresh={refresh} />}
+        {route.name === "person" && <Person userKey={route.key} />}
       </main>
       <footer>
         <HealthStatus />

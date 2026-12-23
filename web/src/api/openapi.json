@@ -746,6 +746,17 @@
             "title": "Company Time Zone",
             "type": "string"
           },
+          "decision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
           "first_local": {
             "title": "First Local",
             "type": "string"
@@ -774,6 +785,13 @@
               "$ref": "#/components/schemas/LinkOut"
             },
             "title": "Links",
+            "type": "array"
+          },
+          "reviews": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewOut"
+            },
+            "title": "Reviews",
             "type": "array"
           },
           "timeline": {
@@ -812,6 +830,7 @@
           "headline",
           "alerts",
           "link_ids",
+          "reviews",
           "timeline",
           "links",
           "company_time_zone"
@@ -831,6 +850,17 @@
             },
             "title": "Alerts",
             "type": "array"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
           },
           "first_local": {
             "title": "First Local",
@@ -1999,6 +2029,84 @@
         "title": "LiveSummary",
         "type": "object"
       },
+      "MapCell": {
+        "properties": {
+          "hour": {
+            "title": "Hour",
+            "type": "integer"
+          },
+          "place_id": {
+            "title": "Place Id",
+            "type": "integer"
+          },
+          "rules": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Rules",
+            "type": "array"
+          },
+          "situation": {
+            "enum": [
+              "none",
+              "recent"
+            ],
+            "title": "Situation",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "caught",
+              "noticed",
+              "quiet"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "place_id",
+          "hour",
+          "situation",
+          "state",
+          "rules"
+        ],
+        "title": "MapCell",
+        "type": "object"
+      },
+      "MapRow": {
+        "properties": {
+          "city": {
+            "title": "City",
+            "type": "string"
+          },
+          "country": {
+            "title": "Country",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "own",
+              "colleagues",
+              "new country"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "place_id": {
+            "title": "Place Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "place_id",
+          "city",
+          "country",
+          "kind"
+        ],
+        "title": "MapRow",
+        "type": "object"
+      },
       "NoticeOut": {
         "description": "A new-country-1 notice: a fixed rule beyond the three required ones. Not an alert.",
         "properties": {
@@ -2194,6 +2302,68 @@
           "beyond"
         ],
         "title": "Overview",
+        "type": "object"
+      },
+      "PersonOut": {
+        "properties": {
+          "advice": {
+            "title": "Advice",
+            "type": "string"
+          },
+          "cells": {
+            "items": {
+              "$ref": "#/components/schemas/MapCell"
+            },
+            "title": "Cells",
+            "type": "array"
+          },
+          "day_local": {
+            "title": "Day Local",
+            "type": "string"
+          },
+          "quiet": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Quiet",
+            "type": "object"
+          },
+          "records": {
+            "title": "Records",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/MapRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "took_ms": {
+            "title": "Took Ms",
+            "type": "number"
+          },
+          "user_key": {
+            "title": "User Key",
+            "type": "string"
+          },
+          "user_name": {
+            "title": "User Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_key",
+          "user_name",
+          "records",
+          "day_local",
+          "rows",
+          "cells",
+          "quiet",
+          "advice",
+          "took_ms"
+        ],
+        "title": "PersonOut",
         "type": "object"
       },
       "RaisedOut": {
@@ -2490,6 +2660,123 @@
           "items"
         ],
         "title": "RejectedPage",
+        "type": "object"
+      },
+      "ReviewIn": {
+        "properties": {
+          "decision": {
+            "enum": [
+              "it_was_them",
+              "not_them",
+              "not_sure"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Note",
+            "type": "string"
+          },
+          "reviewer": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Reviewer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision",
+          "reviewer"
+        ],
+        "title": "ReviewIn",
+        "type": "object"
+      },
+      "ReviewOut": {
+        "properties": {
+          "case_key": {
+            "title": "Case Key",
+            "type": "string"
+          },
+          "covers": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Covers",
+            "type": "array"
+          },
+          "decision": {
+            "enum": [
+              "it_was_them",
+              "not_them",
+              "not_sure"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "local": {
+            "title": "Local",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "reviewer": {
+            "title": "Reviewer",
+            "type": "string"
+          },
+          "ts": {
+            "title": "Ts",
+            "type": "integer"
+          },
+          "undone_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undone By"
+          },
+          "undone_local": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undone Local"
+          },
+          "words": {
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "case_key",
+          "decision",
+          "words",
+          "note",
+          "reviewer",
+          "ts",
+          "local",
+          "undone_by",
+          "undone_local",
+          "covers"
+        ],
+        "title": "ReviewOut",
         "type": "object"
       },
       "ScenarioIn": {
@@ -2842,6 +3129,22 @@
           "alert_ids"
         ],
         "title": "TimelineRow",
+        "type": "object"
+      },
+      "UndoIn": {
+        "properties": {
+          "reviewer": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Reviewer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reviewer"
+        ],
+        "title": "UndoIn",
         "type": "object"
       },
       "ValidationError": {
@@ -3273,6 +3576,65 @@
           }
         },
         "summary": "Get Case"
+      }
+    },
+    "/api/cases/{case_id}/review": {
+      "post": {
+        "operationId": "review_case_api_cases__case_id__review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "title": "Case Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Review Case"
       }
     },
     "/api/challenge": {
@@ -3969,6 +4331,55 @@
         "summary": "Overview"
       }
     },
+    "/api/people/{user_key}": {
+      "get": {
+        "operationId": "person_api_people__user_key__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_key",
+            "required": true,
+            "schema": {
+              "title": "User Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Person"
+      }
+    },
     "/api/records": {
       "get": {
         "operationId": "records_api_records_get",
@@ -4075,6 +4486,75 @@
           }
         },
         "summary": "Records"
+      }
+    },
+    "/api/reviews/{review_id}/undo": {
+      "post": {
+        "operationId": "undo_review_api_reviews__review_id__undo_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "review_id",
+            "required": true,
+            "schema": {
+              "title": "Review Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UndoIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Undo Review"
       }
     },
     "/api/stream": {

@@ -72,6 +72,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cases/{case_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Review Case */
+        post: operations["review_case_api_cases__case_id__review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/challenge": {
         parameters: {
             query?: never;
@@ -263,6 +280,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/people/{user_key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Person */
+        get: operations["person_api_people__user_key__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/records": {
         parameters: {
             query?: never;
@@ -274,6 +308,23 @@ export interface paths {
         get: operations["records_api_records_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reviews/{review_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo Review */
+        post: operations["undo_review_api_reviews__review_id__undo_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -568,6 +619,8 @@ export interface components {
             alerts: components["schemas"]["CaseAlert"][];
             /** Company Time Zone */
             company_time_zone: string;
+            /** Decision */
+            decision?: string | null;
             /** First Local */
             first_local: string;
             /** Headline */
@@ -580,6 +633,8 @@ export interface components {
             link_ids: number[];
             /** Links */
             links: components["schemas"]["LinkOut"][];
+            /** Reviews */
+            reviews: components["schemas"]["ReviewOut"][];
             /** Timeline */
             timeline: components["schemas"]["TimelineRow"][];
             /** User Key */
@@ -597,6 +652,8 @@ export interface components {
             alert_count: number;
             /** Alerts */
             alerts: components["schemas"]["CaseAlert"][];
+            /** Decision */
+            decision?: string | null;
             /** First Local */
             first_local: string;
             /** Headline */
@@ -992,6 +1049,39 @@ export interface components {
             /** Requests */
             requests: number;
         };
+        /** MapCell */
+        MapCell: {
+            /** Hour */
+            hour: number;
+            /** Place Id */
+            place_id: number;
+            /** Rules */
+            rules: string[];
+            /**
+             * Situation
+             * @enum {string}
+             */
+            situation: "none" | "recent";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "caught" | "noticed" | "quiet";
+        };
+        /** MapRow */
+        MapRow: {
+            /** City */
+            city: string;
+            /** Country */
+            country: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "own" | "colleagues" | "new country";
+            /** Place Id */
+            place_id: number;
+        };
         /**
          * NoticeOut
          * @description A new-country-1 notice: a fixed rule beyond the three required ones. Not an alert.
@@ -1057,6 +1147,29 @@ export interface components {
             skipped_rows: number;
             /** Worst */
             worst: components["schemas"]["WorstItem"][];
+        };
+        /** PersonOut */
+        PersonOut: {
+            /** Advice */
+            advice: string;
+            /** Cells */
+            cells: components["schemas"]["MapCell"][];
+            /** Day Local */
+            day_local: string;
+            /** Quiet */
+            quiet: {
+                [key: string]: number;
+            };
+            /** Records */
+            records: number;
+            /** Rows */
+            rows: components["schemas"]["MapRow"][];
+            /** Took Ms */
+            took_ms: number;
+            /** User Key */
+            user_key: string;
+            /** User Name */
+            user_name: string;
         };
         /** RaisedOut */
         RaisedOut: {
@@ -1154,6 +1267,49 @@ export interface components {
             items: components["schemas"]["RejectedItem"][];
             /** Total */
             total: number;
+        };
+        /** ReviewIn */
+        ReviewIn: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "it_was_them" | "not_them" | "not_sure";
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Reviewer */
+            reviewer: string;
+        };
+        /** ReviewOut */
+        ReviewOut: {
+            /** Case Key */
+            case_key: string;
+            /** Covers */
+            covers: number[];
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "it_was_them" | "not_them" | "not_sure";
+            /** Id */
+            id: number;
+            /** Local */
+            local: string;
+            /** Note */
+            note: string;
+            /** Reviewer */
+            reviewer: string;
+            /** Ts */
+            ts: number;
+            /** Undone By */
+            undone_by: string | null;
+            /** Undone Local */
+            undone_local: string | null;
+            /** Words */
+            words: string;
         };
         /** ScenarioIn */
         ScenarioIn: {
@@ -1277,6 +1433,11 @@ export interface components {
             user_key: string;
             /** User Name */
             user_name: string;
+        };
+        /** UndoIn */
+        UndoIn: {
+            /** Reviewer */
+            reviewer: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -1458,6 +1619,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CaseDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_case_api_cases__case_id__review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewOut"];
                 };
             };
             /** @description Not Found */
@@ -1960,6 +2165,46 @@ export interface operations {
             };
         };
     };
+    person_api_people__user_key__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     records_api_records_get: {
         parameters: {
             query?: {
@@ -1983,6 +2228,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecordPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_review_api_reviews__review_id__undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UndoIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
             /** @description Validation Error */

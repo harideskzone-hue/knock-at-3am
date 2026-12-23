@@ -17,16 +17,21 @@ OFF = "Learned order is off: {why}. The fixed rules continue."
 
 @dataclass
 class LearnedCache:
-    key: int | None = None
+    key: tuple[int, frozenset[int]] | None = None
     ev: dict[int, Evidence] = field(default_factory=dict)
     error: str | None = None
     lock: threading.Lock = field(default_factory=threading.Lock)
 
 
 def current_evidence(
-    conn: sqlite3.Connection, tz: str, cache: LearnedCache
+    conn: sqlite3.Connection,
+    tz: str,
+    cache: LearnedCache,
+    released: frozenset[int] = frozenset(),
 ) -> tuple[dict[int, Evidence], str | None]:
-    (key,) = conn.execute("SELECT coalesce(max(rowid), 0) FROM event").fetchone()
+    """released: logins the owner confirmed ("it was them"); see server/reviews.py."""
+    (last,) = conn.execute("SELECT coalesce(max(rowid), 0) FROM event").fetchone()
+    key = (int(last), released)
     with cache.lock:
         if cache.key == key:
             return cache.ev, cache.error
@@ -39,7 +44,8 @@ def current_evidence(
                     "SELECT id, user_key, ts_utc, place_id, success, city_raw FROM event"
                 )
             ]
-            cache.ev, cache.error = evidence(recs, places, country, tz), None
+            cache.ev = evidence(recs, places, country, tz, released)
+            cache.error = None
         except (LedgerError, ArithmeticError, ValueError) as exc:
             cache.ev, cache.error = {}, OFF.format(why=str(exc) or type(exc).__name__)
         cache.key = key

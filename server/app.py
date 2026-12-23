@@ -20,6 +20,7 @@ from server.api_alerts import build_alert_router
 from server.api_cases import build_cases_router
 from server.api_challenge import build_challenge_router
 from server.api_ingest import build_router
+from server.api_people import build_people_router
 from server.config import ALLOWED_HOSTS, CONTENT_SECURITY_POLICY, VERSION, WEB_DIST
 from server.db.connection import DatabaseMissing, Role, connect
 from server.db.migrate import current_version, expected_schema_version
@@ -158,6 +159,7 @@ def create_app(
     view_cache = cache if cache is not None else SnapshotCache()
     app.include_router(build_alert_router(db_path, COMPANY_TZ, view_cache))
     app.include_router(build_cases_router(db_path, COMPANY_TZ, view_cache))
+    app.include_router(build_people_router(db_path, COMPANY_TZ))
     app.include_router(build_challenge_router(db_path, COMPANY_TZ))
 
     @app.get(

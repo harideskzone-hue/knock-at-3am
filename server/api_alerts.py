@@ -32,6 +32,7 @@ from server.db.connection import Role, connect
 from server.ingest import SKIPPED
 from server.learned import OFF, LearnedCache, current_evidence
 from server.notices import NoticeCache, current_notices
+from server.reviews import released_records
 
 RuleName = Literal["NIGHT", "BURST", "TWO_CITY"]
 LevelName = Literal["High", "Medium", "Low"]
@@ -525,7 +526,7 @@ def build_alert_router(db_path: Path, tz: str, cache: SnapshotCache | None = Non
             entries = _read(conn)
             unchecked = distance_not_checked(conn)
             if sort == "learned":
-                ev, off = current_evidence(conn, tz, learned_cache)
+                ev, off = current_evidence(conn, tz, learned_cache, released_records(conn, entries))
             conn.execute("ROLLBACK")
         finally:
             conn.close()
@@ -577,7 +578,8 @@ def build_alert_router(db_path: Path, tz: str, cache: SnapshotCache | None = Non
         conn = _open()
         try:
             conn.execute("BEGIN")
-            entry = next((e for e in _read(conn) if alert_id in e.view.alert_ids), None)
+            everything = _read(conn)
+            entry = next((e for e in everything if alert_id in e.view.alert_ids), None)
             if entry is None:
                 raise HTTPException(404, f"no alert #{alert_id}")
             ids = json.dumps(list(entry.view.alert_ids))
@@ -604,7 +606,7 @@ def build_alert_router(db_path: Path, tz: str, cache: SnapshotCache | None = Non
                     (wanted,),
                 )
             }
-            ev, off = current_evidence(conn, tz, learned_cache)
+            ev, off = current_evidence(conn, tz, learned_cache, released_records(conn, everything))
             conn.execute("ROLLBACK")
         finally:
             conn.close()

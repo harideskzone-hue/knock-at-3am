@@ -38,7 +38,7 @@ def test_upgrade_from_version_3_keeps_records_and_catch_up_covers_them(tmp_path:
             (i + 2, OrderKey(ts, "ravi", "Chennai", False, 0).encode(), ts),
         )
     conn.execute("COMMIT")
-    assert migrate(conn) == [4] and current_version(conn) == 4
+    assert migrate(conn) == [4, 5] and current_version(conn) == 5
     assert uncovered_event_ids(conn) == [1, 2, 3, 4, 5]
     out = catch_up(conn, tz="Asia/Kolkata", now=1)
     assert out.created == 1 and uncovered_event_ids(conn) == []

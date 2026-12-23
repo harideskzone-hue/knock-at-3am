@@ -8,7 +8,8 @@ export type Route =
   | { name: "add" }
   | { name: "challenge" }
   | { name: "cases" }
-  | { name: "case"; id: number };
+  | { name: "case"; id: number }
+  | { name: "person"; key: string };
 
 export function parseRoute(hash: string): Route {
   const [path, query = ""] = hash.replace(/^#/, "").split("?");
@@ -24,6 +25,9 @@ export function parseRoute(hash: string): Route {
     return { name: "case", id: Number(parts[1]) };
   }
   if (parts[0] === "cases") return { name: "cases" };
+  if (parts[0] === "people" && parts[1]) {
+    return { name: "person", key: decodeURIComponent(parts[1]) };
+  }
   return { name: "overview" };
 }
 
@@ -47,3 +51,4 @@ export function useRoute(): Route {
 
 export const alertHref = (id: number) => `#/alerts/${id}`;
 export const caseHref = (id: number) => `#/cases/${id}`;
+export const personHref = (key: string) => `#/people/${encodeURIComponent(key)}`;
